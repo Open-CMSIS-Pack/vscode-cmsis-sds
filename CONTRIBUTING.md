@@ -119,9 +119,8 @@ or change a hash to bypass a failed check. `npm run download:timeline-ui` fetche
 A valid cached tarball is reused offline; plain `npm ci` works after this bootstrap.
 Do not rely on a `preinstall` hook: npm resolves this file dependency before running hooks.
 
-The pinned Timeline UI release is public. GitHub Actions downloads it without credentials, including on fork
-and Dependabot pull requests. The same ZIP and tarball hash checks apply locally and in CI.
-Local downloads also support `TIMELINE_UI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or a GitHub CLI login.
+Local builds and GitHub Actions download the public Timeline UI release directly without a token or GitHub CLI login.
+Both verify the ZIP and tarball hashes before installation.
 Installed VSIX packages and exported HTML remain self-contained and work offline.
 
 `npm run package` enforces the original archive hash, checks every installed package file against that archive,

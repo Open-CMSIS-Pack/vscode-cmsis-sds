@@ -16,11 +16,9 @@
 
 // generated with AI
 import { createHash, randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
 
 const maxBytes = 8 * 1024 * 1024;
@@ -53,37 +51,12 @@ export function unpackRelease(zip, provenance) {
 }
 
 export async function downloadRelease(release) {
-    const inActions = process.env.GITHUB_ACTIONS === 'true';
-    // Actions downloads the public release without forwarding the workflow's credentials.
-    const token = process.env.TIMELINE_UI_TOKEN ||
-        (inActions ? undefined : process.env.GH_TOKEN || process.env.GITHUB_TOKEN);
-    const credential = process.env.TIMELINE_UI_TOKEN ? 'TIMELINE_UI_TOKEN' : 'GH_TOKEN/GITHUB_TOKEN';
-    const api = `https://api.github.com/repos/${release.repository}/releases/assets/${release.assetId}`;
-    if (!token) {
-        let response;
-        try { response = await fetch(release.url, { signal: AbortSignal.timeout(60000) }); }
-        catch (error) {
-            // Locally, gh may use different proxy or certificate settings.
-            if (inActions) throw error;
-        }
-        if (response?.ok) return readResponse(response);
-        await response?.body?.cancel();
-        if (inActions) throw new Error(`Timeline UI download failed (HTTP ${response.status}) from ${release.url}.`);
-    } else {
-        const response = await fetch(api, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/octet-stream' },
-            signal: AbortSignal.timeout(60000) });
-        if (response.ok) return readResponse(response);
+    const response = await fetch(release.url, { credentials: 'omit', signal: AbortSignal.timeout(60000) });
+    if (!response.ok) {
         await response.body?.cancel();
-        throw new Error(`Timeline UI download failed (HTTP ${response.status}). ${credential} needs Contents:read on ${release.repository}. ` +
-            'Check its selected repository, expiration and organization approval. If access is correct, verify the pinned release asset still exists.');
+        throw new Error(`Timeline UI download failed (HTTP ${response.status}) from ${release.url}.`);
     }
-    try {
-        const { stdout } = await promisify(execFile)('gh', ['api', api, '-H', 'Accept: application/octet-stream'],
-            { encoding: 'buffer', maxBuffer: maxBytes, timeout: 60000, windowsHide: true });
-        return stdout;
-    } catch {
-        throw new Error(`Cannot download Timeline UI. Set TIMELINE_UI_TOKEN or GH_TOKEN/GITHUB_TOKEN with Contents:read on ${release.repository}, or run gh auth login.`);
-    }
+    return readResponse(response);
 }
 
 async function readResponse(response) {

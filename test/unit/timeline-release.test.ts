@@ -88,94 +88,46 @@ describe('pinned Timeline UI release bootstrap', () => {
     });
 });
 
-
-describe('Timeline UI download authentication', () => {
-    const release = {
-        repository: 'Open-CMSIS-Pack/cmsis-timeline-ui',
-        assetId: 827771324,
-        url: 'https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/download/0.1.0/cmsis-timeline-ui.zip',
-    };
-    const api = `https://api.github.com/repos/${release.repository}/releases/assets/${release.assetId}`;
+describe('public Timeline UI download', () => {
+    const release = { url: 'https://example.invalid/releases/cmsis-timeline-ui.zip' };
     const fetchMock = vi.fn();
     beforeEach(() => {
-        for (const name of ['TIMELINE_UI_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN', 'GITHUB_ACTIONS']) {
-            vi.stubEnv(name, '');
-        }
         fetchMock.mockReset();
         vi.stubGlobal('fetch', fetchMock);
     });
     afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-    it('downloads the public release in Actions without forwarding workflow tokens', async () => {
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
-        vi.stubEnv('GH_TOKEN', 'automatic-workflow-token');
-        vi.stubEnv('GITHUB_TOKEN', 'automatic-workflow-token');
+    it.each(['false', 'true'])('ignores GitHub credentials with GITHUB_ACTIONS=%s', async actions => {
+        vi.stubEnv('GITHUB_ACTIONS', actions);
+        vi.stubEnv('GH_TOKEN', 'unused-cli-token');
+        vi.stubEnv('GITHUB_TOKEN', 'unused-workflow-token');
         fetchMock.mockResolvedValue(new Response('public release bytes'));
         expect(await downloadRelease(release)).toEqual(Buffer.from('public release bytes'));
-        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(release.url, expect.not.objectContaining({
-            headers: expect.anything(),
-        }));
+        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(release.url, {
+            credentials: 'omit', signal: expect.any(AbortSignal),
+        });
     });
 
-    it('reports a failed public download in Actions without retrying with credentials', async () => {
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
+    it('reports the release URL and HTTP status without retrying', async () => {
         fetchMock.mockResolvedValue(new Response('Not Found', { status: 404 }));
-        await expect(downloadRelease(release)).rejects.toThrow(`HTTP 404) from ${release.url}`);
+        await expect(downloadRelease(release)).rejects.toThrow(`Timeline UI download failed (HTTP 404) from ${release.url}.`);
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('preserves network errors in Actions', async () => {
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
+    it('preserves network errors', async () => {
         fetchMock.mockRejectedValue(new Error('network failure'));
         await expect(downloadRelease(release)).rejects.toThrow('network failure');
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('uses the dedicated UI token for the asset API even when workflow tokens are present', async () => {
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
-        vi.stubEnv('TIMELINE_UI_TOKEN', 'dedicated-test-token');
-        vi.stubEnv('GH_TOKEN', 'automatic-workflow-token');
-        vi.stubEnv('GITHUB_TOKEN', 'automatic-workflow-token');
-        fetchMock.mockResolvedValue(new Response('release bytes'));
-        expect(await downloadRelease(release)).toEqual(Buffer.from('release bytes'));
-        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(api, expect.objectContaining({
-            headers: { Authorization: 'Bearer dedicated-test-token', Accept: 'application/octet-stream' },
-        }));
+    it('rejects responses exceeding the download limit', async () => {
+        fetchMock.mockResolvedValue(new Response(new Uint8Array(8 * 1024 * 1024 + 1)));
+        await expect(downloadRelease(release)).rejects.toThrow('download size limit');
     });
 
-    it('explains an authenticated 404 without disclosing the credential', async () => {
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
-        vi.stubEnv('TIMELINE_UI_TOKEN', 'dedicated-test-token');
-        fetchMock.mockResolvedValue(new Response('Not Found', { status: 404 }));
-        const error = await downloadRelease(release).catch((error: Error) => error);
-        expect(error.message).toContain('HTTP 404');
-        expect(error.message).toContain('TIMELINE_UI_TOKEN needs Contents:read on Open-CMSIS-Pack/cmsis-timeline-ui');
-        expect(error.message).toContain('organization approval');
-        expect(error.message).not.toContain('dedicated-test-token');
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
-    it.each(['GH_TOKEN', 'GITHUB_TOKEN'])('preserves local authentication with %s', async name => {
-        vi.stubEnv(name, 'local-test-token');
-        fetchMock.mockResolvedValue(new Response('release bytes'));
-        expect(await downloadRelease(release)).toEqual(Buffer.from('release bytes'));
-        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(api, expect.objectContaining({
-            headers: { Authorization: 'Bearer local-test-token', Accept: 'application/octet-stream' },
-        }));
-    });
-
-    it('preserves anonymous public downloads outside Actions', async () => {
-        fetchMock.mockResolvedValue(new Response('public release bytes'));
-        expect(await downloadRelease(release)).toEqual(Buffer.from('public release bytes'));
-        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(release.url, expect.not.objectContaining({
-            headers: expect.anything(),
-        }));
-    });
-
-    it('reuses a verified cache in Actions without requiring a token', async () => {
+    it('reuses the verified cache without a network request', async () => {
         const { root, zip, target } = fixture();
         await ensureTimelinePackage(root, async () => zip);
-        vi.stubEnv('GITHUB_ACTIONS', 'true');
         expect(await ensureTimelinePackage(root)).toBe(target);
         expect(fetchMock).not.toHaveBeenCalled();
     });
