@@ -130,7 +130,7 @@ user flags, stream groups, metadata, and SDS recordings.
 1. The **SDS View Toolbar** contains **Actions** for playback, recording, target connection, configuration-file
    access, and other commands.
 2. **Tree View item inline actions** provide frequently used commands for a specific SDS stream or file, such as
-   editing its metadata or opening it in the SDS Viewer.
+   editing its metadata or opening it in System Analyzer.
 3. The **Tree View item context menu** provides all commands available for the selected item, including validation,
    metadata editing, viewing, CSV export, and deletion.
 
@@ -142,54 +142,48 @@ and type **SDS** to find commands that apply without a selected Tree View item.
 
 ![SDS View actions and More Actions menu](media/screenshots/toolbar.png)
 
-Command | What it does
---- | ---
-Start Playback | Connect to the SDSIO-Server if necessary, select a configured playback test case, and start playback to the target.
-Start Recording | Connect to the SDSIO-Server if necessary and start recording SDS streams from the target.
-Stop IO (Playback/Recording) | Stop the active recording or playback operation.
-(Dis-)Connect SDSIO Monitor | Start or stop the SDSIO-Server using the target information in the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
-Open sdsio.yml file | Open the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) in the editor.
-Open Configuration in Workspace | Select an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) found in the current workspace and make it active.
-Create Configuration | Create an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) from the default template, make it active, and open it in the editor.
-Open SDS Configuration | Select an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) with a file picker. If it is outside the workspace, open its folder as the workspace.
-Close Configuration | Close the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
-Refresh | Refresh the SDS View.
-Open SDS Viewer | Open an SDS file in the interactive data viewer; prompt for a file when none is selected.
-Open Media Viewer | Open image, audio, or video content from an SDS file in the media viewer.
-Check Data File | Run the extension's bundled SDS Check on the selected SDS file. Results appear in a task terminal.
-Export SDS to CSV | Decode the selected SDS file using its metadata and save the data as CSV.
-Create / Edit Metadata (YAML) | Create a metadata template when needed and open the stream's metadata file in the editor.
-Open Metadata Information | Open the existing metadata file associated with an SDS stream group.
-Delete SDS File | Confirm and permanently delete the selected SDS file, then refresh the SDS View.
-Quick Open SDS File | Find SDS files in the workspace, select one with Quick Pick, and open it in the SDS Viewer.
-Initialize SDS Workspace | Open or create a workspace and ensure that it contains an `sds_recordings` directory.
-Show Diagnostics | Show the **Arm SDS** output channel.
-Clear Diagnostics Log | Clear the **Arm SDS** output channel.
+| Command | What it does |
+| --- | --- |
+| Start Playback | Connect to the SDSIO-Server if necessary, select a configured playback test case, and start playback to the target. |
+| Start Recording | Connect to the SDSIO-Server if necessary and start recording SDS streams from the target. |
+| Stop IO (Playback/Recording) | Stop the active recording or playback operation. |
+| (Dis-)Connect SDSIO Monitor | Start or stop the SDSIO-Server using the target information in the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
+| Open sdsio.yml file | Open the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) in the editor. |
+| Open Configuration in Workspace | Select an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) found in the current workspace and make it active. |
+| Create Configuration | Create an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) from the default template, make it active, and open it in the editor. |
+| Open SDS Configuration | Select an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) with a file picker. If it is outside the workspace, open its folder as the workspace. |
+| Close Configuration | Close the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
+| Refresh | Refresh the SDS View. |
+| Open SDS in System Analyzer | Open numeric, audio, image, or video data in the shared System Analyzer; prompt for a file when none is selected. |
+| Open System Analyzer | Select an SDS file for System Analyzer. View all matching channels on a shared timeline. The Export menu offers interactive HTML, CSV and TSV files. |
+| Check Data File | Run the extension's bundled SDS Check on the selected SDS file. Results appear in a task terminal. |
+| Export SDS to CSV | Decode the selected SDS file using its metadata and save the data as CSV. |
+| Create / Edit Metadata (YAML) | Create a metadata template when needed and open the stream's metadata file in the editor. |
+| Open Metadata Information | Open the existing metadata file associated with an SDS stream group. |
+| Delete SDS File | Confirm and permanently delete the selected SDS file, then refresh the SDS View. |
+| Quick Open SDS File | Find SDS files in the workspace, select one with Quick Pick, and open it in System Analyzer. |
+| Initialize SDS Workspace | Open or create a workspace and ensure that it contains an `sds_recordings` directory. |
+| Show Diagnostics | Show the **Arm SDS** output channel. |
+| Clear Diagnostics Log | Clear the **Arm SDS** output channel. |
 
 ### View SDS data
 
-Open an `.sds` file from the SDS View. Its
-[`*.sds.yml` metadata](https://arm-software.github.io/SDS-Framework/main/theory.html#yaml-metadata-format) defines how
-the stream is decoded and displayed. The SDS Viewer shows values and charts, while the Media Viewer handles audio,
-image, and video. Related viewers synchronize by timestamp so you can correlate algorithm input and output streams.
+Click any `.sds` recording in the SDS sidebar to open System Analyzer. Numeric, audio, image and video recordings use the same shared UI. The POC replaces the deprecated data/media viewers; existing **Open SDS Viewer** and **Open Media Viewer** command IDs forward to System Analyzer.
 
-Open viewers refresh automatically as complete records are appended to the recording. For data and audio charts:
+The associated metadata defines decoding, units and sample timing. With no metadata, the viewer displays each block's payload size. Invalid configured metadata produces an explicit diagnostic. Inspect blocks and repeated records, navigate or zoom the timeline, and view waveforms or filmstrips in the panel. Viewing and playback do not modify recordings or configuration files. Opening any channel loads the other streams from the same recording into one timeline. For example, opening either `accel.0.sds` or `audio.0.p.sds` shows both channel groups. Channels must share a directory and the complete recording label, which may be numeric or named. Selecting another channel in the same set focuses the open panel. Each group has its own metadata and can be shown or hidden independently.
 
-- A view fitted to the entire recording expands to include new data.
-- A zoomed historical range keeps its zoom and position.
-- A zoomed range at the end follows incoming data while keeping the same time span.
+Speech fixture recordings can show timed words in each audio group's **Info** lane. Set the project's `metadir`,
+place `sessions.tsv` beside the `.sds` file, and keep the original clips under
+`<metadir>/tts-model-vocab/<voice>/<word>/<voice>_nohash_0.wav`. The tab-separated manifest needs the columns
+`sds`, `voice`, `prompt_order` (space-separated words), and `silence_ms`; `sds` must match the recording filename.
+The backend checks the clip format, silence durations, recording continuity and final padding before showing labels.
+Pauses remain blank. Missing or mismatched fixtures simply omit the labels. This supports integer PCM recordings;
+32-bit float audio does not use these fixture labels. Reopen the view after changing only the manifest or vocabulary clips.
+Interactive HTML exports embed the labels and do not need the manifest or WAV files when reopened.
 
-Audio waveforms and playback use windowed requests. Playback starts at the left edge of the visible range. When that
-range reaches the recording's end, playback can continue into arriving audio while enough data is available. Playback
-stops when it catches up with the recording and does not restart automatically. A historical range plays only to its
-selected end.
+File opens are static. Use **SDS Tools: Open Live System Analyzer** to poll a recording that may still be growing (4 MiB limit). Complete blocks remain queryable while an incomplete tail is pending. Live updates refresh the available interval. Playback uses the bounds selected when it starts. Reopen to select a different metadata path. Live mode watches the channels present when the view opens. Open a channel again to include files created later. Closing the view stops polling.
 
-A paused image viewer follows new frames only when its last frame is selected. Selecting an older frame keeps that
-selection, and incoming frames preserve spatial zoom and scroll.
-
-![Synchronized data and video](media/screenshots/data-video-telemetry.png)
-
-![Synchronized data and audio](media/screenshots/data-audio.png)
+Desktop remote hosts resolve the WebSocket endpoint through VS Code forwarding. Browser-only VS Code is unsupported. Automated forwarding/CSP tests pass; installed remote-host acceptance remains outstanding.
 
 ### User flags
 
@@ -212,6 +206,16 @@ You can rename a flag in the SDS View; the label is saved in the active [`*.sdsi
 Configure Arm SDS under **Extensions > Arm SDS** in the VS Code Settings editor, which describes each option and its
 default value. The SDSIO monitor-port setting is machine-scoped; when using a remote extension host, change it in
 **Remote Settings**. Changes apply on the next connection.
+
+## Standalone reports and embedding
+
+Enable **Export** in the System Analyzer toolbar settings and choose **Interactive HTML report** to save the complete recording, including hidden signals, in one file. Open the HTML in a browser to explore it offline. The report API also accepts a locally supplied analysis narrative.
+
+Export currently accepts up to 4 MiB of SDS source bytes, 262,144 observations and 8 MiB of embedded capture JSON. Oversized exports fail explicitly. Reports preserve original samples, PCM, images, metadata, block boundaries, inspection and derived analysis.
+
+Other extensions can call the exported `createReport({ recording, output, narrative?, streamIds?, sourceReferences?, signal? })` service after activating `arm.cmsis-sds`. Input/output paths belong to the extension host; output must end in `.html`. The [backend contract](docs/specification/SDS_BACKEND_SPECIFICATION.md#portable-reports) documents the API. A [standalone embedding example](examples/system-analyzer/README.md) shows two independently bound viewers outside VS Code.
+
+Trusted host extensions can register bundled custom views with `registerViewModule(id, javascript)` before opening a view or generating a report. The returned disposable unregisters future use; open views keep their original module snapshot. Registered modules are embedded in reports, including hidden views. Recordings and metadata never automatically load scripts.
 
 ## Troubleshooting
 
@@ -250,7 +254,7 @@ problems persist, allow the SDSIO-Server through the local firewall or choose an
 
 - Verify the data type, sample rate, block layout, and media properties in the associated metadata.
 - Use **Check Data File** to verify the recording.
-- Use **Open SDS Viewer** for sensor data and **Open Media Viewer** for audio, image, or video data.
+- Use **Open SDS in System Analyzer** for numeric, audio, image, and video data.
 
 ### Check Data File cannot find SDS Check
 
@@ -269,3 +273,9 @@ SDS tools as described in [CONTRIBUTING.md](CONTRIBUTING.md#bundled-sds-tools).
 - [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml)
 - [SDS examples](https://github.com/Arm-Examples/SDS-Examples)
 - [Report an Arm SDS extension issue](https://github.com/Open-CMSIS-Pack/vscode-cmsis-sds/issues)
+
+## Building from source
+
+Run `npm run setup` before building. This downloads and verifies the pinned CMSIS Timeline UI release ZIP,
+caches its npm package, and installs the locked dependencies. See [the contribution guide](CONTRIBUTING.md#system-analyzer-build-and-smoke-test)
+for private-repository authentication, CI setup and offline cache reuse.

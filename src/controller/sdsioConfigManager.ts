@@ -44,6 +44,8 @@ export interface SdsioConfigData {
     readonly workdir: string | undefined;
     /** Resolved absolute path to metadir, or undefined if not set in the file. */
     readonly metadir: string | undefined;
+    /** Unambiguous stream names usable as SDS recording filename prefixes. */
+    readonly streamNames: ReadonlySet<string>;
     /** Custom labels for flags 0-23.  Missing indices fall back to the numeric default. */
     readonly flagNames: ReadonlyMap<number, string>;
     /** Playback test cases in their zero-based play-list order. */
@@ -163,7 +165,7 @@ export class SdsioConfigManager {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function emptyConfig(): SdsioConfigData {
-    return { workdir: undefined, metadir: undefined, flagNames: new Map(), playbackTestCases: [] };
+    return { workdir: undefined, metadir: undefined, streamNames: new Set(), flagNames: new Map(), playbackTestCases: [] };
 }
 
 function parseConfigFile(configPath: string): SdsioConfigData {
@@ -175,7 +177,9 @@ function parseConfigFile(configPath: string): SdsioConfigData {
         let workdirValue: string | undefined;
         let metadirValue: string | undefined;
         const flagNames = new Map<number, string>();
-        const playbackTestCases = parsePlaybackTestCases(raw);
+        const parsed: unknown = parseYaml(raw);
+        const playbackTestCases = parsePlaybackTestCases(parsed);
+        const streamNames = parseStreamNames(parsed);
 
         let inFlagInfo = false;
         let flagInfoIndent = -1;
@@ -219,6 +223,7 @@ function parseConfigFile(configPath: string): SdsioConfigData {
         return {
             workdir: workdirValue ? path.resolve(configDir, workdirValue) : undefined,
             metadir: metadirValue ? path.resolve(configDir, metadirValue) : undefined,
+            streamNames,
             flagNames,
             playbackTestCases,
         };
@@ -227,8 +232,29 @@ function parseConfigFile(configPath: string): SdsioConfigData {
     }
 }
 
-function parsePlaybackTestCases(raw: string): SdsioPlaybackTestCase[] {
-    const parsed = parseYaml(raw);
+function parseStreamNames(parsed: unknown): ReadonlySet<string> {
+    const names = new Set<string>();
+    const duplicates = new Set<string>();
+    const sdsio = asMapping(asMapping(parsed)?.sdsio);
+    if (Array.isArray(sdsio?.streams)) {
+        for (const entry of sdsio.streams) {
+            const name = asMapping(entry)?.name;
+            if (typeof name !== 'string' || !name || name !== name.trim() || /[.\\/:*?"<>|]/.test(name) ||
+                Array.from(name).some(character => character.charCodeAt(0) < 32)) {
+                continue;
+            }
+            if (names.delete(name)) { duplicates.add(name); }
+            if (!duplicates.has(name)) { names.add(name); }
+        }
+    }
+    return names;
+}
+
+function asMapping(value: unknown): Record<string, unknown> | undefined {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function parsePlaybackTestCases(parsed: unknown): SdsioPlaybackTestCase[] {
     const play = findPlayEntries(parsed);
     if (!play) {
         return [];

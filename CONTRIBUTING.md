@@ -96,6 +96,66 @@ The archive tests run without GitHub access. Before publishing, also download ea
 check the VSIX contains the executables directly under `extension/tools`, and smoke-test the binaries on
 matching operating systems. POSIX executable-mode assertions in the tests run only on Linux/macOS.
 
+### System Analyzer build and smoke test
+
+The extension build copies the pinned CMSIS Timeline UI release package and bundles the RPC backend without a sibling checkout.
+Keep the controller, worker and SDS adapter together under `out/system-analyzer/backend` and preserve the relative
+Codicons stylesheet and font paths. See [the backend spec](docs/specification/SDS_BACKEND_SPECIFICATION.md) for the upstream pin
+and notice layout.
+
+```sh
+npx playwright install chromium --only-shell
+npm run test:e2e -- system-analyzer.spec.ts
+```
+
+This test uses the packaged assets and a real loopback worker. It does not validate VS Code webviews or remote forwarding.
+
+Run `npm run setup` on a clean checkout. It downloads the pinned GitHub release ZIP, verifies its SHA-256,
+extracts and verifies `cmsis-timeline-ui-0.1.0.tgz` into `.work/dependencies`, then runs `npm ci`.
+The package name is `cmsis-timeline-ui`; public asset and event export paths are unchanged.
+The ZIP URL, release commit and both archive hashes are recorded in
+[system-analyzer-provenance.json](docs/system-analyzer-provenance.json). Do not patch or repack the release archive,
+or change a hash to bypass a failed check. `npm run download:timeline-ui` fetches the dependency without installing.
+A valid cached tarball is reused offline; plain `npm ci` works after this bootstrap.
+Do not rely on a `preinstall` hook: npm resolves this file dependency before running hooks.
+
+The pinned Timeline UI release is public. GitHub Actions downloads it without credentials, including on fork
+and Dependabot pull requests. The same ZIP and tarball hash checks apply locally and in CI.
+Local downloads also support `TIMELINE_UI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or a GitHub CLI login.
+Installed VSIX packages and exported HTML remain self-contained and work offline.
+
+`npm run package` enforces the original archive hash, checks every installed package file against that archive,
+and verifies lockfile integrity/version, unchanged copied UI assets and the packager's file list before creating
+the VSIX. Missing, empty or excluded controller, worker, adapter, report runtime, viewer
+assets, font or notices fail packaging. Output paths containing spaces are supported. Source examples and local
+scratch builds under `.work` are excluded from the archive. The report writer and its browser/offline workers are
+bundled from the pinned report runtime and covered by the System Analyzer license entry in [TPIP.md](TPIP.md).
+
+```sh
+npx vitest run test/unit/analyzer-package.test.ts
+npm run package -- --out "out/System Analyzer.vsix"
+```
+
+Before release, inspect the resulting VSIX, install it into an isolated desktop profile, and test recording selection,
+media playback, restoration and reconnect with the network disconnected. Perform a separate remote extension-host
+test to verify forwarding and CSP. Packaging and Chromium tests alone do not establish these installed-host checks.
+
+For reproducible live-capture measurements, build the backend and run:
+
+```sh
+npm run compile:webviews
+npx tsx scripts/benchmark-system-analyzer.ts
+```
+
+Keep the reported fixture size, latency and memory figures with the tested runtime/platform; they do not establish
+production performance thresholds on another host.
+
+The extension activation result exposes `createReport({ recording, output, narrative?, streamIds?, sourceReferences?, signal? })`
+to other extensions. `recording` and `output` are absolute `.sds` and `.html` paths. Omitting `streamIds` captures the full
+recording, including hidden signals. `narrative` is supplied text; `sourceReferences` entries contain `file`, positive
+`line`, and `excerpt`. The service generates a standalone report locally and does not call an AI model. Review the
+report-service and offline-browser tests when changing capture fidelity, source-reference handling or export limits.
+
 ### Review Process
 
 Our team will review your proposed changes as soon as possible and provide feedback.

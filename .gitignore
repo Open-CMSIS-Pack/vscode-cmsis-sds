@@ -14,3 +14,5 @@ media/cmsissds.ttf
 tools/*
 .vscode/*
 .cmsis-dev/*
+docs/*/*_STATUS.md
+.work/

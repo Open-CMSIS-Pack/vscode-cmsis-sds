@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
+// Local modifications generated with AI.
+
 const esbuild = require('esbuild');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -48,25 +52,85 @@ const webviewBase = {
     },
 };
 
-const webviewEntries = [
-    { entryPoints: ['src/viewer/webview/dataViewerApp.tsx'], outfile: 'out/dataViewerWebview.js' },
-    { entryPoints: ['src/viewer/webview/mediaViewerApp.tsx'], outfile: 'out/mediaViewerWebview.js' },
+const reportEntries = [
+    { entryPoints: ['src/backend/report-runtime/examples/integrations/viewer-report/browser.js'], outfile: 'out/system-analyzer/assets/report-browser.js' },
+    { entryPoints: ['src/backend/report-runtime/examples/integrations/viewer-report/offline-worker.js'], outfile: 'out/system-analyzer/assets/offline-worker.js' },
 ];
 
+const backendBuild = {
+    entryPoints: {
+        controller: 'src/backend/viewer-rpc/index.js',
+        worker: 'src/backend/viewer-rpc/worker.js',
+        'sds-source': 'src/backend/sdsSource.ts',
+        'report-writer': 'src/backend/report-runtime/examples/integrations/viewer-report/index.js',
+    },
+    outdir: 'out/system-analyzer/backend',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    sourcemap: !production,
+    minify: production,
+};
+
+async function copyAnalyzerAssets() {
+    const viewer = require.resolve('cmsis-timeline-ui/assets/viewer.js');
+    const wsLicense = path.join(path.dirname(require.resolve('ws/package.json')), 'LICENSE');
+    const yamlLicense = path.join(path.dirname(require.resolve('yaml/package.json')), 'LICENSE');
+    const assets = [
+        [viewer, 'assets/viewer.js'],
+        ...['viewer.css', 'codicons/codicon.css', 'codicons/codicon.ttf'].map(name => [
+            require.resolve(`cmsis-timeline-ui/assets/${name}`), `assets/${name}`,
+        ]),
+        [path.join(path.dirname(viewer), 'LICENSE'), 'LICENSE'],
+        [path.join(path.dirname(viewer), 'THIRD_PARTY_NOTICES.txt'), 'THIRD_PARTY_NOTICES.txt'],
+        [wsLicense, 'WS-LICENSE'],
+        [yamlLicense, 'YAML-LICENSE'],
+    ];
+    await Promise.all(assets.map(async ([source, name]) => {
+        const destination = path.join('out', 'system-analyzer', name);
+        await fs.mkdir(path.dirname(destination), { recursive: true });
+        await fs.copyFile(source, destination);
+    }));
+}
+
 async function buildOnce() {
-    await esbuild.build(extensionBuild);
-    await Promise.all(webviewEntries.map(cfg => esbuild.build({ ...webviewBase, ...cfg })));
+    await removeLegacyViewerOutputs();
+    await Promise.all([
+        esbuild.build(extensionBuild), esbuild.build(backendBuild), copyAnalyzerAssets(),
+        ...reportEntries.map(cfg => esbuild.build({ ...webviewBase, ...cfg })),
+    ]);
     console.log(`✓ Bundled extension + webviews${production ? ' (minified)' : ''}`);
 }
 
 async function buildWatch() {
+    await removeLegacyViewerOutputs();
+    await copyAnalyzerAssets();
     const contexts = [];
     contexts.push(await esbuild.context(extensionBuild));
-    for (const cfg of webviewEntries) {
+    contexts.push(await esbuild.context(backendBuild));
+    for (const cfg of reportEntries) {
         contexts.push(await esbuild.context({ ...webviewBase, ...cfg }));
     }
     await Promise.all(contexts.map(ctx => ctx.watch()));
     console.log('Watching for changes…');
+}
+
+async function removeLegacyViewerOutputs() {
+    const outputRoot = path.resolve(__dirname, 'out');
+    for (const relative of ['src/viewer/webview', 'src/webview']) {
+        const directory = path.resolve(outputRoot, relative);
+        const withinOutput = path.relative(outputRoot, directory);
+        if (!withinOutput || withinOutput.startsWith('..') || path.isAbsolute(withinOutput)) {
+            throw new Error(`Refusing to remove an output directory outside ${outputRoot}`);
+        }
+        await fs.rm(directory, { recursive: true, force: true });
+    }
+    await Promise.all(['sdsViewerPanel', 'sdsMediaViewerPanel', 'viewerPanelUtils', 'viewerSettings'].flatMap(name =>
+        ['js', 'js.map', 'd.ts', 'd.ts.map'].map(extension =>
+            fs.rm(path.join(outputRoot, 'src/viewer', `${name}.${extension}`), { force: true }))));
+    await Promise.all(['dataViewerWebview', 'mediaViewerWebview'].flatMap(name =>
+        ['js', 'css', 'js.map', 'css.map'].map(extension => fs.rm(path.join(outputRoot, `${name}.${extension}`), { force: true }))));
 }
 
 async function main() {

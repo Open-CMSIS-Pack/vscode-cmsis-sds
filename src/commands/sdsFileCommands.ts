@@ -21,10 +21,8 @@ import * as vscode from 'vscode';
 
 import { SdsExplorerProvider, SdsTreeItem } from '../providers/sdsExplorerProvider';
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
-import { SdsViewerPanel } from '../viewer/sdsViewerPanel';
-import { SdsMediaViewerPanel } from '../viewer/sdsMediaViewerPanel';
 import { decodeAllRecords, exportToCsv, parseMetadataFile, parseSdsFile, SDS_METADATA_EXTENSION } from '../sds';
-import { SDS_FILE_MATCHER } from '../webview/utilities';
+import { SDS_FILE_MATCHER } from '../sds/fileNames';
 
 export interface RegisterSdsFileCommandsArgs {
     context: vscode.ExtensionContext;
@@ -33,7 +31,7 @@ export interface RegisterSdsFileCommandsArgs {
 }
 
 export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void {
-    const { context, explorerProvider, configManager } = args;
+    const { context, explorerProvider } = args;
 
     // Open Viewer
     context.subscriptions.push(
@@ -45,7 +43,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     if (!fp) { return; }
                     filePath = fp;
                 }
-                SdsViewerPanel.createOrShow(context.extensionUri, filePath, configManager);
+                await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
                 vscode.window.showErrorMessage(`Failed to open viewer: ${err instanceof Error ? err.message : String(err)}`);
             }
@@ -167,9 +165,9 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     if (!fp) { return; }
                     filePath = fp;
                 }
-                SdsMediaViewerPanel.createOrShow(context.extensionUri, filePath, configManager);
+                await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
-                vscode.window.showErrorMessage(`Failed to open media viewer: ${err instanceof Error ? err.message : String(err)}`);
+                vscode.window.showErrorMessage(`Failed to open System Analyzer: ${err instanceof Error ? err.message : String(err)}`);
             }
         })
     );
@@ -194,7 +192,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     matchOnDescription: true,
                 });
                 if (pick) {
-                    SdsViewerPanel.createOrShow(context.extensionUri, pick.uri.fsPath, configManager);
+                    await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', pick.uri.fsPath);
                 }
             } catch (err) {
                 vscode.window.showErrorMessage(`Quick open failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -253,8 +251,8 @@ async function selectSdsFile(): Promise<string | undefined> {
 
 /**
  * Return the expected metadata (.sds.yml) path for a given .sds file.
- * Pattern: <name>.<index>.sds -> <name>.sds.yml in the same directory.
- * Pattern: <name>.<index>.p.sds -> <name>.sds.yml in the same directory.
+ * Pattern: <name>.<label>.sds -> <name>.sds.yml in the same directory.
+ * Pattern: <name>.<label>.p.sds -> <name>.sds.yml in the same directory.
  */
 function metadataPathFor(sdsPath: string): string | undefined {
     const dir = path.dirname(sdsPath);

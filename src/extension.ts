@@ -18,7 +18,7 @@
  * CMSIS SDS — VS Code Extension Entry Point
  *
  * Registers commands, views, providers, and webview panels
- * for the CMSIS SDS extension (viewer, media viewer).
+ * for the CMSIS SDS extension and shared System Analyzer.
  */
 
 import * as vscode from 'vscode';
@@ -36,8 +36,10 @@ import { registerSdsioConfigCommands } from './commands/sdsioConfigCommands';
 import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommands';
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
-import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
-import { SdsViewerPanel } from './viewer/sdsViewerPanel';
+import { createReportService } from './backend/reportService';
+import { sdsProjectSourceOptions } from './backend/sdsSourceOptions';
+import { createViewModuleRegistry } from './backend/viewModules';
+import { registerSystemAnalyzerPreview } from './viewer/systemAnalyzerPanel';
 
 const SDSIO_CONFIG_EXTENSION = '.sdsio.yml';
 const SDSIO_TEMPLATE = [
@@ -59,6 +61,9 @@ const SDSIO_TEMPLATE = [
 ].join('\n');
 
 let activeSdsIoControlService: SdsIoControlService | undefined;
+let reportService: ReturnType<typeof createReportService> | undefined;
+let viewModules: ReturnType<typeof createViewModuleRegistry> | undefined;
+let shutdownSystemAnalyzerPreview: (() => Promise<void>) | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
     // ── Diagnostics Output Channel ──────────────────────────────
@@ -80,13 +85,7 @@ export function activate(context: vscode.ExtensionContext) {
     // ── Config Manager ──────────────────────────────────────────
     const configManager = new SdsioConfigManager();
     context.subscriptions.push({ dispose: () => configManager.dispose() });
-    for (const viewer of [SdsViewerPanel, SdsMediaViewerPanel]) {
-        context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(viewer.viewType, {
-            async deserializeWebviewPanel(panel, state: unknown) {
-                viewer.revive(panel, context.extensionUri, state, configManager);
-            },
-        }));
-    }
+
 
     // ── Tree Views ──────────────────────────────────────────────
     const sdsIoControlService = new SdsIoControlService(configManager, monitor, context.extensionPath);
@@ -106,6 +105,9 @@ export function activate(context: vscode.ExtensionContext) {
         explorerTreeView,
         SDSIO_CONFIG_EXTENSION
     );
+    const registry = createViewModuleRegistry();
+    viewModules = registry;
+    shutdownSystemAnalyzerPreview = registerSystemAnalyzerPreview(context, configManager, registry.snapshot);
 
     registerSdsioInterfaceCommands({
         context,
@@ -145,10 +147,19 @@ export function activate(context: vscode.ExtensionContext) {
     // ── Diagnostics Commands (registered via registerWorkspaceCommands) ──
 
     diagnostics.info(DiagnosticSource.Extension, 'Extension activated successfully');
+    reportService = createReportService(context.extensionPath, registry.snapshot,
+        recording => sdsProjectSourceOptions(recording, configManager.getConfig(), configManager.getConfigFile()));
+    return { createReport: reportService.createReport, registerViewModule: registry.registerViewModule };
 }
 
 export async function deactivate() {
     diag().info(DiagnosticSource.Extension, 'Extension deactivating...');
+    await reportService?.dispose();
+    reportService = undefined;
+    await shutdownSystemAnalyzerPreview?.();
+    shutdownSystemAnalyzerPreview = undefined;
+    viewModules?.dispose();
+    viewModules = undefined;
     if (activeSdsIoControlService) {
         await activeSdsIoControlService.shutdown('VS Code is closing; terminating SDSIO server gracefully');
         activeSdsIoControlService = undefined;

@@ -17,8 +17,6 @@
 const tsParser = require('@typescript-eslint/parser');
 const tsPlugin = require('@typescript-eslint/eslint-plugin');
 const js = require('@eslint/js');
-const react = require('eslint-plugin-react');
-const reactHooks = require('eslint-plugin-react-hooks');
 const unusedImports = require('eslint-plugin-unused-imports');
 const globals = require('globals');
 
@@ -61,7 +59,6 @@ const sharedRules = {
     'space-before-blocks': 'error',
     'keyword-spacing': 'error',
     'space-infix-ops': 'error',
-    'react/prop-types': 'off',
     'unused-imports/no-unused-imports': 'error',
 
     'unused-imports/no-unused-vars': ['warn', {
@@ -92,25 +89,13 @@ module.exports = [
                 ...globals.browser,
             },
         },
-        settings: {
-            react: {
-                version: '18.3',
-            },
-        },
         plugins: {
             '@typescript-eslint': tsPlugin,
-            react,
-            'react-hooks': reactHooks,
             'unused-imports': unusedImports,
         },
         rules: {
             ...tsPlugin.configs['eslint-recommended'].overrides[0].rules,
             ...tsPlugin.configs.recommended.rules,
-            ...react.configs.recommended.rules,
-            'react/react-in-jsx-scope': 'off',
-            'react/jsx-uses-react': 'off',
-            'react-hooks/rules-of-hooks': 'error',
-            'react-hooks/exhaustive-deps': 'warn',
             ...sharedRules,
         },
     },

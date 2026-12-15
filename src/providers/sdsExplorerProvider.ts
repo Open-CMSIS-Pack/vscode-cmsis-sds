@@ -29,7 +29,7 @@ import { parseMetadataFile } from '../sds/writer';
 import { detectMediaType } from '../sds/types';
 import { SdsioConfigManager } from '../controller/sdsioConfigManager';
 import { DiagnosticSource, SdsDiagnostics } from '../diagnostics/sdsDiagnostics';
-import { SDS_FILE_MATCHER } from '../webview/utilities';
+import { SDS_FILE_MATCHER } from '../sds/fileNames';
 
 type SdsFlagsTreeSource = {
     getFlagTreeItems(): SdsTreeItem[];
@@ -67,8 +67,8 @@ export class SdsTreeItem extends vscode.TreeItem {
             case 'sdsFile':
                 this.iconPath = new vscode.ThemeIcon('graph-line');
                 this.command = {
-                    command: 'arm-sds.openViewer',
-                    title: 'Open in Viewer',
+                    command: 'arm-sds.openSystemAnalyzerPreview',
+                    title: 'Open in System Analyzer',
                     arguments: [this],
                 };
                 break;
@@ -85,6 +85,12 @@ export class SdsTreeItem extends vscode.TreeItem {
                 break;
         }
     }
+}
+
+const fileNameCollator = new Intl.Collator(undefined, { numeric: true });
+
+function compareFileTreeItems(left: SdsTreeItem, right: SdsTreeItem): number {
+    return fileNameCollator.compare(left.label, right.label) || left.label.localeCompare(right.label);
 }
 
 export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>, vscode.Disposable {
@@ -197,7 +203,7 @@ export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>
                     'group',
                     items.find(i => i.itemType === 'metadataFile')?.filePath ?? '',
                     vscode.TreeItemCollapsibleState.Expanded,
-                    items.filter(i => i.itemType === 'sdsFile')
+                    items.filter(i => i.itemType === 'sdsFile').sort(compareFileTreeItems)
                 );
                 if (group.filePath) {
                     group.contextValue = 'groupMetadata';
@@ -209,9 +215,7 @@ export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>
         }
         this.diagnostics.debug(DiagnosticSource.Extension, `Found ${files.length} top-level groups in SDS Explorer`);
 
-        this.filesRoot.children = files
-            .sort((a, b) => a.label.localeCompare(b.label as string))
-            .sort((a, b) => a.itemType === 'group' && b.itemType !== 'group' ? -1 : 1);
+        this.filesRoot.children = files.sort(compareFileTreeItems);
 
         return this.filesRoot.children;
     }
@@ -319,7 +323,7 @@ export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>
 
                 if (!entry.isFile()) { continue; }
 
-                // Match .sds files: <name>.<index>.sds and <name>.<index>.p.sds
+                // Match .sds files: <name>.<label>.sds and <name>.<label>.p.sds.
                 const sdsMatch = entry.name.match(SDS_FILE_MATCHER);
                 if (sdsMatch) {
                     const streamName = sdsMatch[1];
@@ -344,17 +348,12 @@ export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>
                     item.description = sizeStr;
                     item.resourceUri = vscode.Uri.file(fullPath);
 
-                    // Detect media type from metadata — route to media viewer if not sensor data
+                    // Media type changes the icon; every stream opens in System Analyzer.
                     if (fs.existsSync(metaPath)) {
                         try {
                             const metadata = parseMetadataFile(metaPath, { allowMissingSampleFrequency: true });
                             const mediaType = detectMediaType(metadata);
                             if (mediaType !== 'sensor') {
-                                item.command = {
-                                    command: 'arm-sds.openMediaViewer',
-                                    title: 'Open in Media Viewer',
-                                    arguments: [item],
-                                };
                                 const iconMap: Record<SdsMediaType, string> = {
                                     image: 'paintcan',
                                     video: 'device-camera-video',
@@ -364,7 +363,7 @@ export class SdsExplorerProvider implements vscode.TreeDataProvider<SdsTreeItem>
                                 item.iconPath = new vscode.ThemeIcon(iconMap[mediaType]);
                             }
                         } catch {
-                            // Metadata parse error — fall back to default waveform viewer
+                            // Keep the generic icon; System Analyzer reports metadata errors.
                         }
                     }
 
