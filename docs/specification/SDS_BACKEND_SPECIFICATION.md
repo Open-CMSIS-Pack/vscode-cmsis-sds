@@ -1,10 +1,10 @@
 # SDS backend and interface specification
 
-This document defines how the Arm SDS extension exposes a recording set to System Analyzer. The shared [system architecture][system] defines ownership, the [interface specification][interface] defines the wire contract, and the [backend example][example] illustrates one SDS implementation. The linked specifications are pinned to the supplied revision `6a32fa2e8833cacbb500f2efe1920a795e39561d`. The local rules below govern file selection, decoding, time, permissions and resource limits. The [compatibility table](#compatibility-with-the-supplied-specifications) identifies requirements that the current implementation does not fulfill.
+This document defines how the Arm SDS extension exposes a recording set to System Analyzer. The shared [system architecture][system] defines ownership, the [interface specification][interface] defines the wire contract, and the [backend example][example] illustrates one SDS implementation. The links point to the public CMSIS Timeline UI 0.2.0 release at `199fe7d69d46f934add36e12d9c7302eff67a1cc`. The original compatibility review used cmsis-timeline-ui revision `6a32fa2e8833cacbb500f2efe1920a795e39561d`. The local rules below govern file selection, decoding, time, permissions and resource limits. The [compatibility table](#compatibility-with-the-supplied-specifications) identifies requirements that the current implementation does not fulfill.
 
 ## Host, distribution and binding
 
-Use the unmodified `cmsis-timeline-ui-0.1.0.tgz` from [CMSIS Timeline UI release 0.1.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.1.0). Run `npm run setup` to verify the release ZIP and cache its npm tarball before installation. The tarball SHA-256 is `d8de6cdca12495130c962341d515a4e5c931489d9203dec6625de6e0db49f76f`. Package its browser assets, font and notices with the production controller, worker, SDS adapter and offline report runtime. The installed VSIX must open local recordings offline. Both archive hashes and the release source revision are recorded in [package provenance](../system-analyzer-provenance.json).
+Use the unmodified `cmsis-timeline-ui-0.2.0.tgz` from [CMSIS Timeline UI release 0.2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.2.0). Run `npm run setup` to verify the release ZIP and cache its npm tarball before installation. The tarball SHA-256 is `2292c5134f8c33706739b155c8262eb8f4677306f078f4ad2db661934355d268`. Package its browser assets, font and notices with the production controller, worker, SDS adapter and offline report runtime. The installed VSIX must open local recordings offline. Both archive hashes and the release source revision are recorded in [package provenance](../system-analyzer-provenance.json).
 
 | Owner | Contract |
 | --- | --- |
@@ -99,27 +99,27 @@ The following differences affect what a client can request or how it must interp
 - With 1000 Hz ticks, use the [two-block SDS fixture][fixture] (ticks 10 and 14, values 3 and 9). Under the local clock expect 0.010 s and 0.014 s. At 0.013 s expect value 3 and inspected tick 10. Test gaps, tied times, original PCM/silence, empty blocks, replacement and partial-tail finalization separately.
 - Export while zoomed with a channel hidden. Remove the sources, reopen the HTML offline, enable the hidden channel and compare inspection, media and derived results at the same time. Run the newer InfoLane, vector tuple and nondefault-handle cases as compatibility checks. [Extension verification and remaining release checks](TODO.md)
 
-[system]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/SystemSpec.md
-[interface]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md
-[example]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md
-[controller]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#reference-node-controller
-[adapter]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#reference-node-integration
-[control]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#desktop-binding-and-control-messages
-[catalogue]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#source-catalogue-and-view-configuration
-[rpc]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#rpc-parameters-and-results
-[events]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#event-delivery-under-load
-[viewport]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#viewport-protocol
-[binary]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#common-graph-block-header
-[two-trace]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#two-trace-conformance-example
-[xy]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#reduction-and-coordinates
-[ranges]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#common-timeline-range-packet
-[capture]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#portable-capture-and-view-state
-[example-input]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-block-layout-and-time-mapping
-[slots]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-time-slot-boxes
-[vector]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-vector-view
-[acceptance]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#interface-acceptance
-[example-adapter]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-recording-adapter
-[tags]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-tag-files
-[comparison]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#recording-comparison
-[minimal]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/InterfaceSpec.md#minimal-xy-backend-profile
-[fixture]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#sds-bytes-to-pixels
+[system]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md
+[interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
+[example]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md
+[controller]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#reference-node-controller
+[adapter]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#reference-node-integration
+[control]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#desktop-binding-and-control-messages
+[catalogue]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#source-catalogue-and-view-configuration
+[rpc]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#rpc-parameters-and-results
+[events]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#event-delivery-under-load
+[viewport]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#viewport-protocol
+[binary]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#common-graph-block-header
+[two-trace]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#two-trace-conformance-example
+[xy]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#reduction-and-coordinates
+[ranges]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#common-timeline-range-packet
+[capture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state
+[example-input]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-block-layout-and-time-mapping
+[slots]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-time-slot-boxes
+[vector]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-vector-view
+[acceptance]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#interface-acceptance
+[example-adapter]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-recording-adapter
+[tags]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-tag-files
+[comparison]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#recording-comparison
+[minimal]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#minimal-xy-backend-profile
+[fixture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-bytes-to-pixels

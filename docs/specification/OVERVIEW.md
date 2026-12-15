@@ -2,7 +2,7 @@
 
 **Status:** Implementation draft. This document defines the complete system: the reusable UI and backend, their integration into the existing Arm SDS extension, third-party hosting, and self-contained interactive HTML/report export. It specifies required behavior, not a claim that this repository already implements it.
 
-**Authority:** [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) links the current shared system and interface specifications at revision `6a32fa2e8833cacbb500f2efe1920a795e39561d`, defines local backend/file semantics and records compatibility gaps. Its local rules take precedence for SDS integration policy. The older [CMSIS-SystemAnalyzer: specification-and-implementation.md][upstream-spec], reviewed at commit `6113591e8f9a0e953f9b395e5cfe73c617c8a6cc` on 2026-12-01, remains the historical reference for the baseline links below. Current UI distribution follows [package provenance](../system-analyzer-provenance.json). Local viewer code and behavior are not references: that UI is discarded completely. [TODO.md](TODO.md) records reviewed/tested contracts and unresolved differences, including installed-host release gates and deferred tag policy; a reviewed pin is not an integration-ready release. The extension uses the CMSIS Timeline UI release package unchanged. Package limitations are tracked in [TODO.md](TODO.md).
+**Authority:** [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) defines local SDS integration rules and records compatibility gaps. The links below refer to the [CMSIS Timeline UI system specification][upstream-spec] and related files at the [pinned release revision](../system-analyzer-provenance.json). The original design review used `cmsis-timeline-ui/specification-and-implementation.md` at commit `6113591e8f9a0e953f9b395e5cfe73c617c8a6cc` on 2026-12-01. The extension uses the release package unchanged. [TODO.md](TODO.md) tracks package limitations, unresolved differences and remaining verification work.
 
 ## 1. Deliverables and ownership
 
@@ -72,7 +72,7 @@ The same boundary supports the upstream SDS, ctrace CSV/live, Eclipse Trace Serv
 
 ## 5. Third-party UI distribution and embedding
 
-The extension installs the pinned [CMSIS Timeline UI release](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.1.0) using `npm run setup`. The extension build copies its browser assets directly. [The distribution contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) identifies the archive and its checksum.
+The extension installs the pinned [CMSIS Timeline UI release](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.2.0) using `npm run setup`. The extension build copies its browser assets directly. [The distribution contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) identifies the archive and its checksum.
 
 The [package README][ui-package] defines the public embedding API:
 
@@ -185,15 +185,15 @@ Use upstream `npm test` for the reused components and the documented local comma
 
 The upstream specification leaves cross-device synchronization/drift, dense slice reduction/hit testing/loss reporting, colliding tag labels, state-statistics denominators/precision, quantitative performance budgets and additional XY annotations/Line modes unresolved. Do not silently invent interoperable behavior for them. Use the specified Steps/Discrete and supported capabilities; settle and test any open behavior needed by an enabled feature before release. These open points do not relax third-party embedding or single-file HTML requirements.
 
-[upstream-spec]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md
-[gui]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md#gui-behavior
-[graphs]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md#graph-types
-[backend-interface]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md#backend-interface
-[wire]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md#protocol-reference
-[verification]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/specification-and-implementation.md#verification-and-open-decisions
-[ui-package]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/packages/viewer-ui/README.md
-[custom-types]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/packages/viewer-ui/custom-view.d.ts
-[backend]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/tree/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/examples/backends/viewer-backend
-[report]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/tree/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/examples/integrations/viewer-report
-[snapshot]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/examples/backends/viewer-backend/recording.js
-[build-script]: https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/scripts/build.js
+[upstream-spec]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md
+[gui]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#gui-behavior
+[graphs]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types
+[backend-interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#viewer-creation-and-backend-binding
+[wire]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#protocol-reference
+[verification]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#verification
+[ui-package]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/packages/viewer-ui/README.md
+[custom-types]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/packages/viewer-ui/custom-view.d.ts
+[backend]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/tree/199fe7d69d46f934add36e12d9c7302eff67a1cc/examples/backends/viewer-backend
+[report]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/tree/199fe7d69d46f934add36e12d9c7302eff67a1cc/examples/integrations/viewer-report
+[snapshot]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/examples/backends/viewer-backend/recording.js
+[build-script]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/scripts/build.js

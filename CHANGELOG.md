@@ -5,7 +5,7 @@
 - Opening an SDS channel now loads every sibling with the same recording label as a channel group in System Analyzer, including `.p.sds` files.
 
 - Replaced deprecated data/media viewers with System Analyzer for every SDS sidebar, file-menu and Quick Open path in the POC; removed their UI settings, React/Ant Design runtime and bundles.
-- The extension mounts the supplied System Analyzer 0.1.0 package. Channel discovery and grouped data access are implemented by the host and backend.
+- The extension uses cmsis-timeline-ui 0.2.0. Channel discovery and grouped data access are implemented by the host and backend.
 - Added standalone offline HTML/report generation, a local report API, full-recording snapshots, and a standalone embedding example.
 - Added desktop remote endpoint forwarding with credential-free restoration and restricted CSP.
 - Detect changed static recordings/metadata before returning stale indexed data; report live source errors and recovery in Arm SDS diagnostics.

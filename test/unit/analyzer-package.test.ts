@@ -37,7 +37,7 @@ function fixture() {
         'docs/system-analyzer-provenance.json': readFileSync(path.resolve(__dirname, '../../docs/system-analyzer-provenance.json')),
         'package.json': JSON.stringify({ dependencies }),
         'package-lock.json': JSON.stringify({ packages: { '': { dependencies }, 'node_modules/cmsis-timeline-ui': {
-            version: '0.1.0', resolved: `file:${archive}`, integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+            version: analyzerBaseline.version, resolved: `file:${archive}`, integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
         } } }),
         ...Object.fromEntries(analyzerRuntimeFiles.map(name => [name, 'artifact'])),
         ...Object.fromEntries(['viewer.js', 'viewer.css', 'codicons/codicon.css', 'codicons/codicon.ttf', 'LICENSE', 'THIRD_PARTY_NOTICES.txt']
@@ -108,7 +108,7 @@ describe('System Analyzer package validation', () => {
 
     it('rejects manifest and lockfile drift', () => {
         const root = fixture();
-        writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { 'cmsis-timeline-ui': '^0.1.0' } }));
+        writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { 'cmsis-timeline-ui': `^${analyzerBaseline.version}` } }));
         expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('same artifact');
     });
 
@@ -143,8 +143,8 @@ describe('System Analyzer package validation', () => {
         const root = fixture();
         const manifestPath = path.join(root, 'docs/system-analyzer-provenance.json');
         const provenance = JSON.parse(readFileSync(manifestPath, 'utf8'));
-        provenance.archive = 'local-packages/cmsis-timeline-ui-0.1.0-derived.tgz';
-        provenance.version = '0.1.0-derived';
+        provenance.archive = `local-packages/cmsis-timeline-ui-${analyzerBaseline.version}-derived.tgz`;
+        provenance.version = `${analyzerBaseline.version}-derived`;
         provenance.sha256 = 'a'.repeat(64);
         writeFileSync(manifestPath, JSON.stringify(provenance));
         expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('Only the original');

@@ -4,8 +4,8 @@ Generated for release: 1.0.0
 
 | *Package* | *Version* | *Repository* | *License* |
 |---|---|---|---|
-| cmsis-timeline-ui | 0.1.0 | https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui | [Apache-2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/4e0b630e5973858d9cb7a4068bc195ffb9a388a9/LICENSE) |
-| CMSIS-SystemAnalyzer viewer backend and report runtime | 6113591e8f9a0e953f9b395e5cfe73c617c8a6cc (with local adaptations) | https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer | [Apache-2.0](https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/LICENSE) |
+| cmsis-timeline-ui | 0.2.0 | https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui | [Apache-2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE) |
+| cmsis-timeline-ui viewer backend and report runtime | 6113591e8f9a0e953f9b395e5cfe73c617c8a6cc (with local adaptations) | https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui | [Apache-2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE) |
 | ws | 8.23.1 | https://github.com/websockets/ws | [MIT](https://github.com/websockets/ws/blob/8.23.1/LICENSE) |
 | SDS-Toolbox | 3.1.0-35-g49b798a (nightly run 47003356989) | https://github.com/ARM-software/SDS-Framework | [Apache-2.0](https://github.com/ARM-software/SDS-Framework/blob/49b798a80b51235e1104e835023ecd8c89edf931/LICENSE) |
 | xml2js | 0.5.0 | https://github.com/Leonidas-from-XIV/node-xml2js | [MIT](https://github.com/Leonidas-from-XIV/node-xml2js/blob/master/LICENSE) |

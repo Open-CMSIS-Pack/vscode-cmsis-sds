@@ -38,7 +38,7 @@ Opening any member loads every sibling with the same recording label into one vi
 ## Viewer configuration
 
 The reference host stores persistent viewer selections in the SDSIO configuration
-file. Its [project state contract](https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6a32fa2e8833cacbb500f2efe1920a795e39561d/BackendExampleSpec.md#project-state-and-lifecycle)
+file. Its [project state contract](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#project-state-and-lifecycle)
 defines the `sdsio.streams` fields below. Local adoption remains
 tracked in [deferred integration scope](TODO.md#deferred-scope-and-unresolved-upstream-policies).
 The POC follows the read-only policy in [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding).

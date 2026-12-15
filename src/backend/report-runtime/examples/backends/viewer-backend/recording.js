@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Adapted from CMSIS-SystemAnalyzer (Apache-2.0); see TPIP.md for upstream attribution.
+// Adapted from cmsis-timeline-ui (Apache-2.0); see TPIP.md for upstream attribution.
 // Local modifications generated with AI.
 
 'use strict';

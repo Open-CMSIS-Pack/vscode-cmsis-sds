@@ -1,17 +1,17 @@
 [
     {
         "name": "cmsis-timeline-ui",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "spdx": "Apache-2.0",
         "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui",
-        "license": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/4e0b630e5973858d9cb7a4068bc195ffb9a388a9/LICENSE"
+        "license": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE"
     },
     {
-        "name": "CMSIS-SystemAnalyzer viewer backend and report runtime",
+        "name": "cmsis-timeline-ui viewer backend and report runtime",
         "version": "6113591e8f9a0e953f9b395e5cfe73c617c8a6cc (with local adaptations)",
         "spdx": "Apache-2.0",
-        "url": "https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer",
-        "license": "https://github.com/thorstendb-ARM/CMSIS-SystemAnalyzer/blob/6113591e8f9a0e953f9b395e5cfe73c617c8a6cc/LICENSE"
+        "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui",
+        "license": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE"
     },
     {
         "name": "ws",

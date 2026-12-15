@@ -21,7 +21,7 @@ Create a separate application directory containing:
 - An installed copy of the approved UI package archive, retaining its package notices and Codicons font.
 
 ```sh
-npm install /path/to/cmsis-timeline-ui-0.1.0.tgz
+npm install /path/to/cmsis-timeline-ui-0.2.0.tgz
 node server.cjs ./runtime
 ```
 

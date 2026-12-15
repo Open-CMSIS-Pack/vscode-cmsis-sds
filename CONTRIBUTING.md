@@ -111,7 +111,7 @@ npm run test:e2e -- system-analyzer.spec.ts
 This test uses the packaged assets and a real loopback worker. It does not validate VS Code webviews or remote forwarding.
 
 Run `npm run setup` on a clean checkout. It downloads the pinned GitHub release ZIP, verifies its SHA-256,
-extracts and verifies `cmsis-timeline-ui-0.1.0.tgz` into `.work/dependencies`, then runs `npm ci`.
+extracts and verifies `cmsis-timeline-ui-0.2.0.tgz` into `.work/dependencies`, then runs `npm ci`.
 The package name is `cmsis-timeline-ui`; public asset and event export paths are unchanged.
 The ZIP URL, release commit and both archive hashes are recorded in
 [system-analyzer-provenance.json](docs/system-analyzer-provenance.json). Do not patch or repack the release archive,

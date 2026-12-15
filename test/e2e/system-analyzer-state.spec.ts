@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
 import { writeSystemAnalyzerReport } from '../../src/backend/reportService';
 
-test('export restores the selected signals, time interval and marker provided by UI 0.1.0', async ({ page, context }, info) => {
+test('export restores the selected signals, time interval and marker provided by the UI', async ({ page, context }, info) => {
     const root = path.resolve(__dirname, '../..'), directory = info.outputPath('state');
     await fs.mkdir(directory, { recursive: true });
     const recording = path.join(directory, 'state.0.sds'), metadata = path.join(directory, 'state.sds.yml'), output = path.join(directory, 'state.html');

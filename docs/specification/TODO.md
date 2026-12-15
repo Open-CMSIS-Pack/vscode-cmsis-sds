@@ -1,6 +1,6 @@
 # SDS Viewer Integration Status
 
-**Updated 2026-12-03.** All SDS views mount the unmodified [CMSIS Timeline UI 0.1.0 release](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.1.0). The extension supplies channel discovery and the SDS backend. The package owns the UI.
+**Updated 2026-12-15.** All SDS views mount the unmodified [CMSIS Timeline UI 0.2.0 release](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.2.0). The extension supplies channel discovery and the SDS backend. The package owns the UI.
 
 [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) remains authoritative for local file, timing, read-only and lifecycle policy. [OVERVIEW.md](OVERVIEW.md) defines the broader embedding/report scope. This status distinguishes implemented POC functionality from external release checks, known specification differences and deferred tag work.
 

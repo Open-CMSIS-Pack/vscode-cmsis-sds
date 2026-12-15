@@ -16,7 +16,7 @@
 
 // generated with AI
 
-// Adapted from CMSIS-SystemAnalyzer speech-prompts.js (Apache-2.0):
+// Adapted from cmsis-timeline-ui speech-prompts.js (Apache-2.0):
 // examples/backends/sds-backend at 6c337358bd84085233c35ccd7641419d65a311ca.
 import fs, { type FileHandle } from 'node:fs/promises';
 import path from 'node:path';

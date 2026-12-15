@@ -26,7 +26,7 @@ import { downloadRelease, ensureTimelinePackage, unpackRelease } from '../../scr
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-const archive = '.work/dependencies/cmsis-timeline-ui-0.1.0.tgz';
+const archive = '.work/dependencies/cmsis-timeline-ui-test.tgz';
 const payload = Buffer.from('reviewed tarball bytes');
 function fixture(name = path.basename(archive)) {
     const filename = Buffer.from(name), compressed = deflateRawSync(payload);
