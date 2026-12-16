@@ -7,9 +7,9 @@
 
 ## Scope
 
-SDS View displays and correlates data from multiple SDS streams belonging to one recording label. It also displays the data tags that apply to the selected recording. All displayed data shares one time axis so that stream content and tags can be inspected at the same timeslot.
+This document preserves the SDS view design and diagnostic guidance. It describes the target experience, including proposed features. For the controls shipped by the shared viewer, see the [SDS Viewer profile](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile), [toolbar](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#toolbar) and [graph types](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types).
 
-This document specifies the viewer layout, terminology, and user-visible behavior. It does not specify the YAML formats used to configure or persist a view.
+**Current extension behavior.** Arm SDS opens matching streams on one timeline. Presentation choices last for the session. Tag-file actions and persistent SDSIO selections remain [deferred](TODO.md#deferred-scope-and-unresolved-upstream-policies). The [local backend contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) governs read-only operation.
 
 ## Terminology
 
@@ -27,34 +27,13 @@ Term                    | Meaning
 
 ## Input files
 
-One view operates on a recording set identified by one `<label>` and consists of:
+See [recording sets and metadata](SDS_BACKEND_SPECIFICATION.md#recording-sets-and-metadata) for sibling discovery, playback suffixes and metadata lookup. A stream without optional metadata can still show payload size. A missing explicitly configured metadata file produces a diagnostic.
 
-- One or more selected `<stream-name>.<label>.sds` or `<stream-name>.<label>.p.sds` data files.
-- One `<stream-name>.sds.yml` metadata file for each selected stream.
-- Any applicable `<stream-name>.<label>.sds-tag.yml` or `<label>.sds-tag.yml` data tag files.
-
-Opening any member loads every sibling with the same recording label into one view. The recording label can be numeric, named or dotted. Compare the full label and ignore the optional playback suffix `.p`. For example, opening either `yyy.0.sds` or `zzz.0.p.sds` includes both streams. The backend supplies one channel group per member on the shared timeline. Stream configuration can supply names and metadata. Visibility is a presentation choice and does not remove siblings from the backend catalogue. See the [recording set contract](SDS_BACKEND_SPECIFICATION.md#recording-sets-and-metadata).
+The design also allows stream and recording tag files. See the [reference tag schema](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-tag-files) and [tag controls](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#data-tags). The tag lane described below is a design requirement for future integration.
 
 ## Viewer configuration
 
-The reference host stores persistent viewer selections in the SDSIO configuration
-file. Its [project state contract](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#project-state-and-lifecycle)
-defines the `sdsio.streams` fields below. Local adoption remains
-tracked in [deferred integration scope](TODO.md#deferred-scope-and-unresolved-upstream-policies).
-The POC follows the read-only policy in [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding).
-
-Viewer selection          | Stored in `sdsio.streams[]`
-:--------------------------|:-------------------------------
-Hidden stream             | The stream entry contains `display: hide`.
-Hidden graphical value    | The value name is included in the stream entry's `hide-values:` list.
-
-Streams and graphical values are selected by default. Selecting a stream removes
-its `display: hide` node; clearing a stream adds it. Selecting a graphical value
-removes its name from `hide-values:`; clearing a value adds its name.
-
-Viewer interactions update only the SDSIO configuration file. They do not
-modify `*.sds.yml` metadata files. Other editor state, including the visible
-time range, time cursor, column width, and scroll position, is not persisted.
+The [reference host](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#project-state-and-lifecycle) stores visibility choices in `sdsio.streams[]` using `display: hide` and `hide-values`. The Arm SDS extension keeps these choices in memory. Restoring a panel uses the [bootstrap descriptor](../../src/viewer/systemAnalyzerHtml.ts) to open a fresh session. Exported reports carry their own [presentation state](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#presentation-state).
 
 ## Overall screen layout
 

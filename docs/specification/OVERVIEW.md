@@ -1,8 +1,21 @@
-# System Analyzer Viewer: Overall Specification
+# System Analyzer integration in Arm SDS
 
-**Status:** Implementation draft. This document defines the complete system: the reusable UI and backend, their integration into the existing Arm SDS extension, third-party hosting, and self-contained interactive HTML/report export. It specifies required behavior, not a claim that this repository already implements it.
+The extension opens live and recorded SDS data in the shared `cmsis-timeline-ui` viewer. This overview maps the components and defines integration goals for desktop, standalone and offline use. See [integration status](TODO.md) for implemented features and remaining checks.
 
-**Authority:** [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) defines local SDS integration rules and records compatibility gaps. The links below refer to the [CMSIS Timeline UI system specification][upstream-spec] and related files at the [pinned release revision](../system-analyzer-provenance.json). The original design review used `cmsis-timeline-ui/specification-and-implementation.md` at commit `6113591e8f9a0e953f9b395e5cfe73c617c8a6cc` on 2026-12-01. The extension uses the release package unchanged. [TODO.md](TODO.md) tracks package limitations, unresolved differences and remaining verification work.
+## Which specification to use
+
+The upstream links target [cmsis-timeline-ui](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases), pinned in [package provenance](../system-analyzer-provenance.json). The upstream examples illustrate one implementation. The [local backend specification](SDS_BACKEND_SPECIFICATION.md) governs SDS file handling, timing, permissions and resource limits.
+
+| Implementation question | Shared specification | Arm SDS implementation |
+| --- | --- | --- |
+| Who owns the viewer, session and worker? | [System architecture][upstream-spec] and [controller lifecycle](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#controller-and-backend-sessions) | [Backend owner](../../src/backend/systemAnalyzer.ts) |
+| How does the host mount and control the viewer? | [Host and viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-and-viewer-api), [host options](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-options) and [SDS controls](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile) | [Webview bootstrap](../../src/viewer/systemAnalyzerHtml.ts) |
+| How do the UI and backend communicate? | [Binding][backend-interface], [control messages](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#desktop-binding-and-control-messages), [RPCs](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#rpc-parameters-and-results) and [UI events](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#session-ui-events) | [Session](../../src/backend/viewer-rpc/session.js) and [event flow](../../src/backend/viewer-rpc/boundedEvents.js) |
+| How are data and ranges requested and encoded? | [Catalogue](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#source-catalogue-and-view-configuration), [viewport protocol](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#viewport-protocol) and [binary header](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#common-graph-block-header) | [SDS reads](SDS_BACKEND_SPECIFICATION.md#sds-bytes-time-and-source-reads) and [range scopes](SDS_BACKEND_SPECIFICATION.md#viewports-and-range-scopes) |
+| How does a backend implement an SDS source? | [Node adapter interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#reference-node-integration), [reference controller](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#reference-node-controller) and [example SDS adapter](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-recording-adapter) | [Recording sets](../../src/backend/sdsSetSource.ts) and [individual streams](../../src/backend/sdsSource.ts) |
+| How does an offline report reuse the viewer? | [Capture and view state](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state) and [HTML report example](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#html-report-integration) | [Report service](SDS_BACKEND_SPECIFICATION.md#portable-reports) and [offline runtime](../../src/backend/report-runtime/) |
+
+For differences between the reference host and this extension, see [compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). The [SDS view design](SDS_VIEW_SPECIFICATION.md) records product requirements, including deferred features.
 
 ## 1. Deliverables and ownership
 
@@ -35,67 +48,25 @@ The worker owns source access, indexing, clock conversion, reduction, codecs and
 
 ## 3. Shared UI requirements
 
-The following describes the **upstream UI's responsibilities**, not UI code to implement in the SDS extension. It applies in connected hosts and, for included data, exported HTML. Detailed defaults, gestures, pixel rules and result schemas are defined by the upstream [GUI behavior][gui], [graph types][graphs] and [backend interface][backend-interface] sections. In the SDS integration, media and signal details stay within the shared UI; host callbacks must not require extension-owned detail windows.
+The shared viewer owns [layout and interactions][gui], [graph rendering][graphs] and [timeline alignment](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#timeline-time-grid). Use the [SDS Viewer profile](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile) for toolbar, time-slot and tag controls. The [rendering notes](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SdsTimelineRendering.md) describe grid alignment, pending audio requests and open layout questions. The extension mounts the viewer with `profile: 'sds'`, `hostEvents: true` and `readOnly: true`. It keeps presentation choices in the session and does not write them to SDSIO files. See [host policy](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding).
 
-| Area | Required behavior |
-| --- | --- |
-| Layout and state | Synchronized sidebar tree, common ruler and timeline; draggable divider and lane heights; responsive, keyboard-accessible menus/toolbars. Present data/media details within the shared UI. Expansion uses group IDs; row pinning is unavailable at this revision. The UI defines state for selection, wall-clock viewport, paused marker, layers, row focus and scroll; the host supplies approved persistence/restoration, not a private schema. |
-| Scalar groups | One selectable signal list beside a stack of enabled XY lanes, linked by signal ID. Clearing all signals keeps the list available and sends no XY requests for that group. |
-| Navigation | Primary click places the marker/seeks; horizontal drag pans; vertical scrolling changes visible rows; secondary drag fits an interval; wheel zoom is pointer-anchored. Cancelled gestures and stationary timeline right-click do not move the marker. Provide Fit, transitions and applicable block navigation. The marker is navigation state, not an annotation: its cursor-state events and data requests never edit tag files. |
-| Host options | Ordered toolbar/configuration actions, ruler position, sidebar minimum, zoom anchor, Fit scope, status and profile are configurable through the documented host options. Apply the local SDS profile without hard-coding it into the shared package. |
-| Responsiveness | Immediately redraw cached data during pan, zoom and resize. Replace each trace independently when its matching response is drawable. Delayed/failed lanes must not block the rest. Request only visible data-bearing lanes, except the shared-scale comparison rule. |
-| XY and ranges | Support Steps and Discrete; preserve extrema, outgoing hold, carry-in, gaps and final-sample bounds. Reduce to CSS-pixel columns, not every-Nth samples. Render independent range scopes, including errors, gaps and time slots. Distinguish unknown/failed coverage from confirmed empty data. |
-| Presentation layers | Derive controls from registered graphs, views, ranges and capabilities. Preserve `shownViews` and `timelineLayers`. Time-slot boxes, horizontal guides and derived lanes start off; raw XY starts on. |
-| Cursors and inspection | Primary marker and floating cursor use source-precision values. Lookup is the last observation at/before a time, unavailable before the first; snap is nearest, previous/next strictly earlier/later. Ignore superseded replies. Detail tables retain all returned fields, including unplotted and variable-length records. |
-| Tags and slices | Support point/interval tags and slice lanes, applicable ranges and inspection. Registration is source-independent. The pinned UI renders tags and can request an empty tag file; it has no dedicated individual-tag creation, selection, deletion, movement or resize contract. Do not infer annotation edits from pointer events or add local editing controls. [Backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications) describe deferred tag adoption. Label collision and dense slice policies remain upstream open decisions, not invented wire formats. |
-| Audio | Waveform plus bounded PCM playback against the backend clock, with silence for source gaps. Play/pause/seek ordering is latest-command-wins. Cancel old scheduled audio on seek and align replacement samples with the acknowledged clock and rate. |
-| Images/video | Timestamped filmstrip, proportional sidebar preview and independently loaded original frames. Fetch only visible crops plus the specified edge reserve. Swap painted bitmap and hit regions together; stale decodes never replace newer frames. Preview follows the cursor; a still retains its selected frame. |
-| Analysis and comparison | Statistics and derived views consume source-precision samples, never quantized viewport data. Support Spectrogram, Vector3D and SampleVectors when inputs qualify. Comparisons align starts or selected events, retain provenance and share Y limits across all enabled group signals, including offscreen members. |
-| Extensibility | Register custom graph renderers/codecs with `ViewerUI.registerRenderer(name, renderer, decoder)`. Support custom view scripts, deterministic presentation identities, isolated draw errors and disposal. Only mutually supported graphs/operations are advertised. |
+Use the [custom view API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#custom-view-api) for drawing callbacks and [renderer registration](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#renderer-registration) for graph types.
 
 Custom scripts use `registerView(definition)` with `version: 1`, a unique ID/label, signal/group placement, `match` and `draw` callbacks, and optional spacing of 8-512 CSS pixels. Inputs are 1-8 distinct assigned signal IDs; preserve their order. Follow the [custom-view types][custom-types]. Desktop hosts can use `registerViewModule(id, javascript)`; imports must be bundled and transformations precompiled. Include registered modules and required codecs in reports, including hidden views that users can re-enable.
 
 ## 4. Backend and data contract
 
-Use the [generic backend][backend] as reference/reusable code and the local adapter signatures in [the session and adapter contract](SDS_BACKEND_SPECIFICATION.md#session-and-adapter-interface). No standalone upstream example-backend archive is required. Do not reimplement the protocol solely to obtain TypeScript.
+The [wire protocol][wire] defines the exchanges between the viewer and a backend in any language. Start with the [minimal XY exchange](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#minimal-xy-backend-profile) to test a new implementation. The upstream [Node backend][backend] is a reference implementation.
 
-1. The reference owner creates `BackendController({adapterPath, sourceOptions})`. `openView({signalIds?, groupIds?})` returns `{url, sourceId, token}`; `assignTree` changes bindings, `closeView(token)` releases them, and `dispose()` ends source ownership.
-2. The worker calls `openSource(sourceOptions, {notify, signal, registry})`. The adapter supplies the catalogue, per-trace viewport data, ranges and supported RPCs. Source updates notify sessions; each viewport uses one coherent source revision/snapshot.
-3. Protocol `1.0` uses JSON control and binary viewport blocks. Implement the exact registration, capability, cancellation, failure and binary contracts in the upstream [protocol reference][wire]. Stable source/signal/stream IDs are opaque; session/request/revision IDs follow the positive-u32 contract. Do not substitute label identity.
-4. Times are finite binary64 wall-clock values in the advertised unit/origin; optional source cycles retain signed-int64 precision. The upstream default is nanoseconds. **This SDS integration uses seconds, origin zero and the existing decoder's times**, as specified by its local profile; portable snapshots must preserve that interpretation.
-5. Base XY backends implement `fit`, `cursor` and `inspect`, even with an empty optional-capability list. Advertise transition, media, navigation, statistics, calibration/filter, freeze/resume, selection and export operations only when implemented. Match graph names/versions/codecs to registrations; do not guess numeric payload layouts.
-6. Requests carry time bounds, raster and revisions. Return viewport-sized data, independently deliver traces/ranges and reject stale/cancelled results. Report malformed requests, read failures and unsupported operations explicitly, without success-shaped empty fallbacks.
-7. Inspection, statistics, playback, export and `readAnalysisSamples` use full source precision. Retain original sample/record/block provenance and gap information across reduction, live updates and snapshot export.
-8. Desktop GUI events, state and native actions use the same authenticated WebSocket, not VS Code webview messages. Negotiate `uiEventVersion:1`/`eventFlow:1`; reuse `SessionEvents` and controller `onViewEvent`/`sendViewEvent`. One unacknowledged event per direction/session and latest-pending-per-key coalescing bound event delivery; acknowledge after handler completion, not merely arrival. RPC, cancellation and binary responses remain independent. Finite payload, queue, decoded-data and lifecycle limits are defined in the backend [resource limits](SDS_BACKEND_SPECIFICATION.md#resource-limits) and [binding contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding).
-
-The same boundary supports the upstream SDS, ctrace CSV/live, Eclipse Trace Server/TSP and ULINKplus profiles. Their source-specific acquisition/decoder endpoints, provider-sampled provenance, filters, calibration and freeze recomputation remain adapter responsibilities. They are examples of reusable-system scope, not a requirement to add unrelated acquisition services to this SDS extension.
+For Arm SDS, follow the [session and adapter contract](SDS_BACKEND_SPECIFICATION.md#session-and-adapter-interface). It defines how requests reach the local reader and how the extension handles grouped recordings, cancellation and source revisions.
 
 ## 5. Third-party UI distribution and embedding
 
-The extension installs the pinned [CMSIS Timeline UI release](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/tag/0.2.0) using `npm run setup`. The extension build copies its browser assets directly. [The distribution contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) identifies the archive and its checksum.
+Run [the setup procedure](../../CONTRIBUTING.md) to install the release identified by [package provenance](../system-analyzer-provenance.json). The extension bundles its browser assets directly. The [package README][ui-package] lists supported entry points.
 
-The [package README][ui-package] defines the public embedding API:
+Follow [mounting the browser viewer](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#mounting-the-browser-viewer) for imports, styles, binding options and disposal. The [standalone example](../../examples/system-analyzer/README.md) mounts two independent instances outside VS Code.
 
-```javascript
-import ViewerUI from 'cmsis-timeline-ui';
-import 'cmsis-timeline-ui/assets/viewer.css';
-import 'cmsis-timeline-ui/assets/codicons/codicon.css';
-
-const viewer = ViewerUI.mount(container, {
-  endpoint: binding.url,
-  sourceId: binding.sourceId,
-  token: binding.token,
-});
-
-// When the host removes this view:
-viewer.dispose();
-```
-
-The host supplies `container` and an authorized backend binding. For a non-bundled browser or webview, load `assets/viewer.js` to obtain global `ViewerUI`, plus the stylesheets; keep `codicon.ttf` reachable relative to its stylesheet. Resolve package exports rather than reading a sibling checkout. Pass documented host callbacks/options for native actions; unsupported host actions must not appear functional.
-
-`ViewerUI.GetApiVersion()` and the mounted instance's `GetApiVersion()` return `0x0100`, distinct from protocol/codec/custom-view versions. Public object classes are `ViewerObject` and `TimelineRenderer`; renderer subclasses implement `draw(ctx, block, width, height, palette, lane)`. DOM/CSS internals, row collections and transient fields are private. Mount once per container; dispose before remounting and release listeners/renderers/observers/session resources. The package exports `./ui-events` for shared event handling. Desktop uses `hostEvents:true`; browser hosts may use `onAction` for synchronous native popup actions. The [standalone embedding example](../../examples/system-analyzer/README.md) exercises independent instances without VS Code.
-
-A third-party application must be able to mount, resize, independently bind multiple instances and dispose them **without VS Code or the SDS extension**. This reusable-package capability does not introduce separate SDS media viewers. The application supplies a conforming backend or the embedded-worker integration below. The UI must not assume SDS file paths, extension commands, workspace state or Node APIs. Ship the applicable licenses/notices; obtain permission before redistributing private-source artifacts.
+A third-party application must be able to mount, resize, independently bind multiple instances and dispose them **without VS Code or the SDS extension**. This reusable-package capability does not introduce separate SDS media viewers. The application supplies a conforming backend or the embedded-worker integration below. The UI must not assume SDS file paths, extension commands, workspace state or Node APIs. Include the applicable licenses and notices when redistributing the package.
 
 ## 6. Single-file interactive HTML and evidence reports
 
@@ -109,11 +80,11 @@ Desktop HTML and analysis-report commands call `exportCapture({})`: capture the 
 
 Include all source information needed for navigation, exact inspection, ranges, playback, statistics and eligible derived views: original observations, equal-time order, exact integers, analysis samples, original PCM/images, blocks, tags/quality and per-frame brightness. Preserve metadata text, original timeslots, sizes/payloads and applicable transformed-inspection provenance. Wait for indexing; an unreadable required stream fails with `readFailed`, and sampled-only backends omit export capability. A live export captures the whole retained acquisition at one consistent revision, including records not yet displayed; it does not keep recording.
 
-The POC restores the selection, interval, marker, enabled views and layer overrides supplied by the original UI's export action. A hidden eligible view can be restored offline. The embedded UI can inspect values, play audio and display filmstrips from the report alone. Inline focus, dedicated media details and restoration of the full layout, focus and scroll remain upstream requirements.
+The POC restores the selection, interval, marker, enabled views and layer overrides supplied by the shared UI's export action. A hidden eligible view can be restored offline. The embedded UI can inspect values, play audio and display filmstrips from the report alone. Inline focus, dedicated media details and restoration of the full layout, focus and scroll remain upstream requirements.
 
 ### 6.2 Reuse and implementation boundary
 
-The upstream [report integration][report] supplies:
+The [local report runtime](../../src/backend/report-runtime/) adapts these components from the [upstream report example][report].
 
 | Entry | Contract |
 | --- | --- |
@@ -130,21 +101,7 @@ The UI tarball alone does **not** provide this report service. Package the write
 
 The shared UI exposes **Export Interactive HTML** and **Generate Analysis Report**, backed by file-generation services without replacing existing CSV export. The first exports the portable viewer; the second adds narrative, evidence and interactive figures using that viewer. The SDS extension supplies data, validates requests and writes output; it does not implement report presentation or viewer controls.
 
-Expose an asynchronous programmatic report service matching the upstream reference API:
-
-```typescript
-interface ReportService {
-  createReport(options: {
-    recording: string;
-    output: string;
-    narrative?: string;
-    streamIds?: string[];
-    sourceReferences?: { file: string; line: number; excerpt: string }[];
-  }): Promise<string>;
-}
-```
-
-This is a host/extension API, **not an export from the UI package**. `recording` and `output` are local file paths; `streamIds` restricts exported streams. Return the output path only after successful completion; report failures explicitly and dispose temporary controllers/resources. Host UI cancellation must leave no incomplete destination.
+The extension exposes `createReport` through its [activation API](../../src/extension.ts). The [local report contract](SDS_BACKEND_SPECIFICATION.md#portable-reports) describes capture scope and output guarantees. Use [ReportOptions](../../src/backend/reportService.ts) for the complete signature, including cancellation and optional presentation state.
 
 The shared report integration supports locally computed analysis and narratives supplied by an application or external analysis agent, including an explicitly user-selected VS Code language model where the host offers it. The SDS file-generation service accepts the narrative; model selection/orchestration is not an additional SDS viewer responsibility. Model access must not be required for local HTML/report generation. Do not automatically send recordings, supplied source or private data to external services; any model request must respect user approval and workspace policy.
 
@@ -153,19 +110,15 @@ Measurement references `E1`, `E2`, ... identify source-derived evidence, includi
 ## 7. Local SDS integration, security and packaging
 
 - Implement the backend/file preservation, source lifecycle, adapter, RPC and VSIX gates in [SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md). Keep existing configuration and `.sds`/`.sds.yml` handling. Do not introduce the upstream demonstration's YAML edits, sidecar state files, recording discovery or timestamp rebasing just to reuse its viewer.
-- The upstream UI owns the presentation-state format and export state; host persistence uses public state events/options. The SDS [host and binding policy](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) requires read-only source/configuration handling, session-only presentation choices, and a credential-free bootstrap restoration descriptor. Upstream reference SDSIO/sidecar writes are not adopted. Report/custom/analysis capabilities may follow the initial integration, but remain part of the overall contract.
+- The upstream UI owns the presentation-state format and export state; host persistence uses public state events/options. The SDS [host and binding policy](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) requires read-only source/configuration handling, session-only presentation choices, and a credential-free bootstrap restoration descriptor. Upstream reference SDSIO/sidecar writes are not adopted.
 - Connected local workers bind loopback on an allocated port and authorize bindings before data access. Tokens are not file paths and must not be logged or exported. Remote/webview endpoints require the reachability, origin and transport protections of the local SDS integration; do not expose an unauthenticated public listener.
 - Use host-appropriate CSP and resource URIs. For exported HTML, block network connections, embed rather than remotely load resources, and permit only the embedded scripts/styles and required data/blob resources. Safely encode JSON/script boundaries and escape labels, narrative and source excerpts. Treat custom scripts as trusted executable code requiring explicit approval, not as recording metadata to auto-execute.
 - Pin UI, backend and report integration to compatible revisions; record artifact hashes, licenses and build provenance. Acquire dependencies at build time. Installed viewers and HTML generation must work without GitHub credentials, npm or a sibling checkout. Preserve worker/dynamic-adapter paths and include every runtime asset in the VSIX.
 - Cancel superseded work; surface startup, decode, worker, storage and export errors. The backend disposes sockets, workers, watches and timers; the upstream UI disposes audio and browser resources. Make resource limits explicit and reject oversized/unsupported exports instead of producing plausible but incomplete reports.
 
-## 8. Implementation order and acceptance
+## 8. Integration acceptance
 
-1. Pin and package the UI, build the production SDS backend and prepare report integration for its delivery phase; verify exported APIs, licenses and final asset layout without requiring upstream example packages.
-2. Implement the local source adapter, RPC server and minimal connection bootstrap. Remove the discarded viewer implementation and UI-only contributions; validate backend/file regressions and the upstream UI contract, not presentation compatibility.
-3. Supply a third-party embedding example using the published package and no extension dependency.
-4. Add snapshot conversion, browser bundles, HTML/report actions and the programmatic report service. Connect supported custom/derived views and their portable assets.
-5. Run the following acceptance matrix against packaged outputs, not only source checkouts. The overall work is complete only when every applicable row passes.
+Run the following checks on packaged outputs. See [backend acceptance](SDS_BACKEND_SPECIFICATION.md#acceptance) for SDS-specific fixtures and [integration status](TODO.md) for outstanding work.
 
 | Check | Required evidence |
 | --- | --- |
@@ -183,7 +136,7 @@ Use upstream `npm test` for the reused components and the documented local comma
 
 ## 9. Remaining upstream decisions
 
-The upstream specification leaves cross-device synchronization/drift, dense slice reduction/hit testing/loss reporting, colliding tag labels, state-statistics denominators/precision, quantitative performance budgets and additional XY annotations/Line modes unresolved. Do not silently invent interoperable behavior for them. Use the specified Steps/Discrete and supported capabilities; settle and test any open behavior needed by an enabled feature before release. These open points do not relax third-party embedding or single-file HTML requirements.
+Consult the [system](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#open-questions), [interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#interface-open-questions) and [GUI](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#gui-open-questions) open questions before extending the shared protocol. Track local adoption in [deferred scope](TODO.md#deferred-scope-and-unresolved-upstream-policies).
 
 [upstream-spec]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md
 [gui]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#gui-behavior
