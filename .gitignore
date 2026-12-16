@@ -14,3 +14,6 @@ media/cmsissds.ttf
 tools/*
 .vscode/*
 .cmsis-dev/*
+
+# Organization security policy downloaded before packaging
+/SECURITY.md
