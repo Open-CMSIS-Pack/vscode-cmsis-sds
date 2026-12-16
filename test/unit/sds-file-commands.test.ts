@@ -150,7 +150,7 @@ function registerCommands() {
         refresh: vi.fn(),
         refreshFiles: vi.fn(),
     };
-    const configManager = {};
+    const configManager = { getConfig: vi.fn(), getConfigFile: vi.fn() };
 
     registerSdsFileCommands({
         context: context as never,
@@ -319,6 +319,58 @@ describe('registerSdsFileCommands', () => {
         expect(fs.readFileSync(metadataPath, 'utf-8')).toBe('existing: true\n');
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(metadataPath);
         expect(vscode.window.showTextDocument).toHaveBeenCalledWith({ uri: metadataPath });
+    });
+
+    it.each([
+        ['ToF.0.sds', 'Metadata/ToF.sds.yml'],
+        ['run/ToF.walk.0.p.sds', 'Metadata/run/ToF.sds.yml'],
+        ['run/ToF.0.sds', 'Metadata/ToF.sds.yml'],
+        ['run/ToF.0.sds', 'Recordings/run/ToF.sds.yml'],
+    ])('edits and exports %s using %s', async (recording, expected) => {
+        const { configManager } = registerCommands();
+        const workdir = path.join(tmpDir, 'Recordings');
+        const metadir = path.join(tmpDir, 'Metadata');
+        configManager.getConfig.mockReturnValue({ workdir, metadir, streamNames: new Set(['ToF']) });
+        const filePath = path.join(workdir, recording);
+        const metadata = path.join(tmpDir, expected);
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.mkdirSync(path.dirname(metadata), { recursive: true });
+        fs.writeFileSync(metadata, 'original');
+        if (expected.startsWith('Metadata/run/')) {
+            fs.writeFileSync(path.join(metadir, 'ToF.sds.yml'), 'root');
+            fs.writeFileSync(path.join(path.dirname(filePath), 'ToF.sds.yml'), 'adjacent');
+        }
+        const adjacent = path.join(path.dirname(filePath), 'ToF.sds.yml');
+        const hadAdjacentFile = fs.existsSync(adjacent);
+        const csv = path.join(tmpDir, 'ToF.csv');
+        vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(csv));
+        vi.mocked(parseMetadataFile).mockReturnValueOnce({ sds: { content: [] } } as never);
+        vi.mocked(decodeAllRecords).mockReturnValueOnce([]);
+
+        await getCommand('arm-sds.exportCsv')({ filePath });
+        await getCommand('arm-sds.createMetadata')({ filePath });
+
+        expect(parseMetadataFile).toHaveBeenCalledWith(metadata, expect.objectContaining({ sdsFilePath: filePath }));
+        expect(exportToCsv).toHaveBeenCalledWith([], [], csv, true);
+        expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(metadata);
+        expect(fs.readFileSync(metadata, 'utf8')).toBe('original');
+        expect(fs.existsSync(adjacent)).toBe(hadAdjacentFile);
+    });
+
+    it('creates missing metadata under metadir only for recordings inside the project', async () => {
+        const { configManager } = registerCommands();
+        const workdir = path.join(tmpDir, 'Recordings');
+        const metadir = path.join(tmpDir, 'Metadata');
+        configManager.getConfig.mockReturnValue({ workdir, metadir, streamNames: new Set(['ToF']) });
+        const recording = path.join(workdir, 'run', 'ToF.0.p.sds');
+        fs.mkdirSync(path.dirname(recording), { recursive: true });
+        await getCommand('arm-sds.exportCsv')(recording);
+        expect(fs.existsSync(metadir)).toBe(false);
+        await getCommand('arm-sds.createMetadata')(recording);
+        expect(fs.readFileSync(path.join(metadir, 'run', 'ToF.sds.yml'), 'utf8')).toContain('name: ToF');
+        expect(fs.existsSync(path.join(workdir, 'run', 'ToF.sds.yml'))).toBe(false);
+        await getCommand('arm-sds.createMetadata')(path.join(tmpDir, 'Other.0.sds'));
+        expect(fs.existsSync(path.join(tmpDir, 'Other.sds.yml'))).toBe(true);
     });
 
     it('reports invalid metadata paths and write failures', async () => {

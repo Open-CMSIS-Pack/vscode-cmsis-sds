@@ -166,6 +166,11 @@ and type **SDS** to find commands that apply without a selected Tree View item.
 | Show Diagnostics | Show the **Arm SDS** output channel. |
 | Clear Diagnostics Log | Clear the **Arm SDS** output channel. |
 
+For recordings in the active project, **Create / Edit Metadata (YAML)** and **Export SDS to CSV** first look for
+`<stream>.sds.yml` in the matching subdirectory under `metadir`, then directly under `metadir`, then beside the
+recording. If no file exists, the editor creates one at the first location. Without `metadir`, both commands
+use the recording directory. CSV export requires an existing metadata file.
+
 ### View SDS data
 
 Click any `.sds` recording in the SDS sidebar to open System Analyzer. Numeric, audio, image and video recordings use the same shared UI. The POC replaces the deprecated data/media viewers; existing **Open SDS Viewer** and **Open Media Viewer** command IDs forward to System Analyzer.

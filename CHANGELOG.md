@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed metadata editing and CSV export ignoring the active SDSIO configuration's `metadir` when recordings and metadata are stored separately (#286).
+
 - Opening an SDS channel now loads every sibling with the same recording label as a channel group in System Analyzer, including `.p.sds` files.
 
 - Replaced deprecated data/media viewers with System Analyzer for every SDS sidebar, file-menu and Quick Open path in the POC; removed their UI settings, React/Ant Design runtime and bundles.
