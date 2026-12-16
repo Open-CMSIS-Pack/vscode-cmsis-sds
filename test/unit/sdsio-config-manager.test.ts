@@ -80,6 +80,7 @@ vi.mock('vscode', () => {
 });
 
 import { SdsioConfigManager } from '../../src/controller/sdsioConfigManager';
+import { configuredSdsStreamName } from '../../src/sds/metadataPaths';
 
 describe('SdsioConfigManager', () => {
     let tmpDir: string;
@@ -153,6 +154,29 @@ describe('SdsioConfigManager', () => {
         expect(manager.getConfig().flagNames.get(0)).toBe('Zero');
 
         manager.dispose();
+    });
+
+    it('associates only unique configured stream prefixes inside the work directory', () => {
+        const configPath = path.join(tmpDir, '.sdsio.yml');
+        fs.writeFileSync(configPath, [
+            'sdsio:',
+            '  workdir: ./work',
+            '  streams: [{name: camera}, {name: duplicate}, {name: duplicate}, {name: 17}, {name: "a/b"}]',
+            'other:',
+            '  streams: [{name: unrelated}]',
+        ].join('\n'), 'utf-8');
+        const manager = new SdsioConfigManager();
+        try {
+            manager.setConfigFile(configPath);
+            const config = manager.getConfig();
+            expect(config.streamNames).toEqual(new Set(['camera']));
+            expect(configuredSdsStreamName(path.join(tmpDir, 'work', 'nested', 'camera.run.3.p.sds'), config)).toBe('camera');
+            for (const file of ['work-other/camera.3.sds', 'work/unrelated.3.sds', 'work/duplicate.3.sds', 'work/camera.sds']) {
+                expect(configuredSdsStreamName(path.resolve(tmpDir, file), config)).toBeUndefined();
+            }
+        } finally {
+            manager.dispose();
+        }
     });
 
     it('parses YAML scalar step descriptions without reading nested step properties', () => {

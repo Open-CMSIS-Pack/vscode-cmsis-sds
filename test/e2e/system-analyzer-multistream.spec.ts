@@ -1,0 +1,180 @@
+// generated with AI
+import { test, expect } from '@playwright/test';
+import { once } from 'node:events';
+import fs from 'node:fs/promises';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
+import { createReportService } from '../../src/backend/reportService';
+import { buildSystemAnalyzerHtml } from '../../src/viewer/systemAnalyzerHtml';
+
+const root = path.resolve(__dirname, '../..');
+const baseMembers = ['accel.capture.42.p.sds', 'accel.capture.42.sds', 'gyro.capture.42.sds', 'camera.capture.42.p.sds', 'unknown.capture.42.sds'];
+interface Catalogue {
+    sourceId: string;
+    streams: Array<{ id: string; label: string }>;
+    signals: Array<{ id: string; streamId: string; fieldName: string }>;
+}
+interface Capture {
+    catalogue: Catalogue;
+    streams: Array<{ id: string; blocks: Array<{ records?: unknown[] }> }>;
+}
+function block(values: number[]) {
+    const bytes = Buffer.alloc(8 + values.length);
+    bytes.writeUInt32LE(values.length, 4); bytes.set(values, 8);
+    return bytes;
+}
+async function fixture(directory: string, members = baseMembers) {
+    await fs.mkdir(path.join(directory, 'other-directory'), { recursive: true });
+    const files = new Map<string, Buffer>();
+    for (const [name, values] of [
+        [members[0], [11, 12]], [members[1], [31, 32]], [members[2], [21, 22]], [members[3], [77]], [members[4], [1, 2, 3, 4, 5]],
+        ['accel.other.42.sds', [99]], ['accel.capture.43.sds', [98]], ['other-directory/outsider.capture.42.sds', [97]],
+    ] as Array<[string, number[]]>) {
+        const filename = path.join(directory, name), bytes = block(values);
+        files.set(filename, bytes); await fs.writeFile(filename, bytes);
+    }
+    for (const prefix of ['accel', 'gyro']) await fs.writeFile(path.join(directory, prefix + '.sds.yml'),
+        'sds:\n  sample-frequency: 2\n  content:\n    - {value: reading, type: uint8_t}\n');
+    await fs.writeFile(path.join(directory, 'camera.sds.yml'), 'sds:\n  content:\n    - image: {pixel_format: RAW8, width: 1, height: 1}\n');
+    return files;
+}
+function stream(catalogue: Catalogue, filename: string) {
+    const result = catalogue.streams.find(item => item.label === filename);
+    expect(result, `Missing stream for ${filename}`).toBeDefined();
+    return result!;
+}
+
+for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, label: 'capture.42' }, { selected: 0, label: 'walk.session' }]) {
+    const members = baseMembers.map(filename => filename.replace('capture.42', scenario.label)), selected = members[scenario.selected];
+    test(`normal open of ${selected} renders and inspects the same mixed recording group`, async ({ page }, info) => {
+        test.setTimeout(30000);
+        const directory = info.outputPath('recording'), originals = await fixture(directory, members);
+        const backend = createFileSdsBackend(root, path.join(directory, selected));
+        const binding = await backend.openView();
+        const catalogue = await backend.getCatalogue(binding.token) as Catalogue;
+        const peer = createFileSdsBackend(root, path.join(directory, selected === members[0] ? members[2] : members[0]));
+        let html = '';
+        const server = createServer((_request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(html); });
+        server.listen(0, '127.0.0.1'); await once(server, 'listening');
+        const address = server.address();
+        if (!address || typeof address === 'string') throw new Error('No server address');
+        const url = `http://127.0.0.1:${address.port}`;
+        html = buildSystemAnalyzerHtml(binding, url, url);
+        const inspections: string[] = [], errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('websocket', socket => socket.on('framesent', ({ payload }) => {
+            if (typeof payload !== 'string') return;
+            const message = JSON.parse(payload);
+            if (message.method === 'inspect') inspections.push(message.params.streamId);
+        }));
+        try {
+            expect(catalogue.streams.map(item => item.label).sort()).toEqual([...members].sort());
+            expect(new Set(catalogue.signals.map(item => item.id)).size).toBe(catalogue.signals.length);
+            expect(catalogue.signals.filter(item => item.fieldName === 'reading')).toHaveLength(3);
+            const peerBinding = await peer.openView();
+            expect(peerBinding.sourceId).toBe(binding.sourceId);
+            expect(await peer.getCatalogue(peerBinding.token)).toEqual(catalogue);
+            for (const [filename, values] of [[members[0], [11, 12]], [members[1], [31, 32]], [members[2], [21, 22]]] as Array<[string, number[]]>) {
+                expect(await backend.call('inspect', { streamId: stream(catalogue, filename).id, time: 0 }, binding.token))
+                    .toMatchObject({ records: values.map(reading => ({ reading })) });
+            }
+            expect(await backend.call('inspect', { streamId: stream(catalogue, members[4]).id, time: 0 }, binding.token))
+                .toMatchObject({ records: [{ data_size: 5 }] });
+            expect(await backend.call('media', { streamId: stream(catalogue, members[3]).id, action: 'image', time: 0 }, binding.token))
+                .toMatchObject({ width: 1, height: 1, src: expect.stringContaining('data:image/png;base64,') });
+            const assets = new Set(['/viewer.js', '/viewer.css', '/codicons/codicon.css', '/codicons/codicon.ttf']);
+            await page.route(`${url}/**`, async route => {
+                const filename = new URL(route.request().url()).pathname;
+                if (filename === '/') await route.continue();
+                else if (assets.has(filename)) await route.fulfill({ path: path.join(root, 'out/system-analyzer/assets', filename.slice(1)) });
+                else await route.fulfill({ status: 404 });
+            });
+            await page.goto(url);
+            await expect(page.locator('#viewer canvas').first()).toBeVisible();
+            for (const filename of members) {
+                const item = stream(catalogue, filename);
+                const signal = catalogue.signals.find(signal => signal.streamId === item.id)!;
+                const lane = filename === members[3] ? page.getByLabel(`${filename} timeline`, { exact: true }) : page.locator(`[data-track="${signal.id}"]`);
+                await lane.scrollIntoViewIfNeeded();
+                await expect(lane).toBeVisible();
+                await lane.click({ position: { x: 20, y: 20 } });
+                await expect.poll(() => inspections).toContain(item.id);
+            }
+            const capture = await backend.call('exportCapture', {}, binding.token) as Capture;
+            expect(capture.streams.map(item => item.id).sort()).toEqual(catalogue.streams.map(item => item.id).sort());
+            const selectedStream = stream(catalogue, members[2]).id;
+            const restricted = await backend.call('exportCapture', { streamIds: [selectedStream] }, binding.token) as Capture;
+            expect(restricted.streams.map(item => item.id)).toEqual([selectedStream]);
+            expect(restricted.streams[0].blocks[0].records).toEqual([{ reading: 21 }, { reading: 22 }]);
+            for (const [filename, bytes] of originals) expect(await fs.readFile(filename)).toEqual(bytes);
+            expect(errors).toEqual([]);
+        } finally {
+            await page.goto('about:blank').catch(() => {});
+            await peer.dispose(); await backend.dispose();
+            await new Promise<void>(resolve => server.close(() => resolve()));
+        }
+    });
+}
+
+test('normal report export retains every grouped stream and renders alone offline', async ({ page, context }, info) => {
+    test.setTimeout(30000);
+    const members = baseMembers;
+    const directory = info.outputPath('recording'), originals = await fixture(directory);
+    const output = info.outputPath('unrelated', 'report.html');
+    await fs.mkdir(path.dirname(output), { recursive: true });
+    await createReportService(root).createReport({ recording: path.join(directory, members[2]), output });
+    for (const [filename, bytes] of originals) { expect(await fs.readFile(filename)).toEqual(bytes); await fs.unlink(filename); }
+    for (const prefix of ['accel', 'gyro', 'camera']) await fs.unlink(path.join(directory, prefix + '.sds.yml'));
+    const errors: string[] = [], network: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
+    await context.setOffline(true);
+    await page.goto(pathToFileURL(output).href);
+    await expect(page.locator('#viewer canvas').first()).toBeVisible();
+    const capture = await page.locator('#capture').evaluate(element => JSON.parse(element.textContent!).capture) as Capture;
+    expect(capture.catalogue.streams.map(item => item.label).sort()).toEqual([...members].sort());
+    for (const filename of members) {
+        const item = stream(capture.catalogue, filename), signal = capture.catalogue.signals.find(signal => signal.streamId === item.id)!;
+        const lane = filename === members[3] ? page.getByLabel(`${filename} timeline`, { exact: true }) : page.locator(`[data-track="${signal.id}"]`);
+        await lane.scrollIntoViewIfNeeded(); await expect(lane).toBeVisible();
+        await lane.click({ position: { x: 20, y: 20 } });
+        await expect(page.getByRole('status')).not.toContainText(/unknown|unsupported|failed/i);
+    }
+    const responses = await page.evaluate(async (members) => {
+        const capture = JSON.parse(document.getElementById('capture')!.textContent!).capture;
+        const source = JSON.parse(document.getElementById('backend')!.textContent!);
+        const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' })), worker = new Worker(url);
+        let request = 0;
+        const receive = (type: string, requestId?: number) => new Promise<Record<string, unknown>>((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('Offline group worker timeout')), 4000);
+            const handler = (event: MessageEvent) => {
+                if (event.data.type === type && (requestId === undefined || event.data.requestId === requestId)) {
+                    clearTimeout(timeout); worker.removeEventListener('message', handler); resolve(event.data);
+                }
+            };
+            worker.addEventListener('message', handler);
+        });
+        try {
+            worker.postMessage({ type: 'init', capture });
+            const registered = receive('registered'); worker.postMessage({ type: 'register', version: '1.0' }); await registered;
+            const call = async (method: string, filename: string) => {
+                const stream = capture.catalogue.streams.find((item: { label: string }) => item.label === filename);
+                const id = ++request, result = receive('result', id);
+                worker.postMessage({ type: 'call', sessionId: 1, requestId: id, method, params: { streamId: stream.id, action: 'image', time: 0 } });
+                const response = await result;
+                if (response.error) throw new Error(JSON.stringify(response.error));
+                return response.result;
+            };
+            return { partial: await call('inspect', members[0]), plain: await call('inspect', members[1]), gyro: await call('inspect', members[2]),
+                camera: await call('media', members[3]), unknown: await call('inspect', members[4]) };
+        } finally { worker.terminate(); URL.revokeObjectURL(url); }
+    }, members);
+    expect(responses.partial).toMatchObject({ records: [{ reading: 11 }, { reading: 12 }] });
+    expect(responses.plain).toMatchObject({ records: [{ reading: 31 }, { reading: 32 }] });
+    expect(responses.gyro).toMatchObject({ records: [{ reading: 21 }, { reading: 22 }] });
+    expect(responses.camera).toMatchObject({ width: 1, height: 1, src: expect.stringContaining('data:image/png;base64,') });
+    expect(responses.unknown).toMatchObject({ records: [{ data_size: 5 }] });
+    expect(network).toEqual([]); expect(errors).toEqual([]);
+});

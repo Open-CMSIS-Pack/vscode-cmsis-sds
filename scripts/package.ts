@@ -21,8 +21,11 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import { createRequire } from 'node:module';
 import { parse as parseSemver } from 'semver';
+import { listFiles, PackageManager } from '@vscode/vsce';
+import { verifyAnalyzerPackage } from './verify-analyzer-package.js';
 
 const argv = process.argv.slice(2);
 
@@ -115,10 +118,11 @@ if (!parsedTarget) {
     argv.push(...normalizedArgs, '--target', target);
 }
 
-// copy pre-downloaded node-pty for the target platform
+// Resolve the packager from this project's locked dependencies.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const packageJsonPath = path.resolve(__dirname, '..', 'package.json');
+const root = path.resolve(__dirname, '..');
+const packageJsonPath = path.join(root, 'package.json');
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as { version?: string };
 const version = packageJson.version;
 
@@ -131,12 +135,16 @@ if (isOddMinorVersion(version) && !argv.includes('--pre-release')) {
 }
 
 // package the extension for the target platform
-const command = `vsce package ${argv.join(' ')}`;
-console.log(`Running command: ${command}`);
+// All runtime dependencies are bundled; node_modules is deliberately excluded.
+verifyAnalyzerPackage(root, await listFiles({ cwd: root, packageManager: PackageManager.None,
+    ignoreFile: getOptionValue(argv, '--ignoreFile', '--ignoreFile') }));
+const require = createRequire(import.meta.url);
+const vsce = require.resolve('@vscode/vsce/vsce');
+console.log(`Packaging for ${target}`);
 const maxAttempts = 3;
 for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-        execSync(command, { stdio: 'inherit' });
+        execFileSync(process.execPath, [vsce, 'package', ...argv, '--no-dependencies'], { cwd: root, stdio: 'inherit' });
         break;
     } catch (error) {
         if (!isBusyFileError(error) || attempt === maxAttempts) {

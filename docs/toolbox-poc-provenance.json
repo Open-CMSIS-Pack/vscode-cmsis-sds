@@ -1,0 +1,18 @@
+{
+  "purpose": "Windows System Analyzer POC; configured nightly explicitly selected by the user on 2026-12-03.",
+  "repository": "ARM-software/SDS-Framework",
+  "workflow": "build_sds-toolbox.yml",
+  "runId": 47003356989,
+  "runNumber": 31,
+  "commit": "49b798a80b51235e1104e835023ecd8c89edf931",
+  "artifactId": 15671251253,
+  "artifactName": "sds-toolbox-windows-amd64-v3.1.0-35-g49b798a.zip",
+  "artifactDigest": "sha256:c2f5b01639ef398ee4043d27c9cd2ee6bd4fe7d5e1bee66bcbbb0811b9a6adcc",
+  "target": "win32-x64",
+  "toolSha256": {
+    "sds-check.exe": "2bbc266f20b83c2b82327241c52b7492aae784b0c7841f78704e78f233c7abc6",
+    "sds-convert.exe": "9350e6d12cd2832e1d8a2d1f1f9b069bc6ef44b9cc1d35f1606f259b77073169",
+    "sds-view.exe": "d6b1289d258e57c64745bc6892febb448b1cfb36121f7d800db689c1ef09d3fb",
+    "sdsio-server.exe": "f90757c5e4957d4e48450332941366cf6e46b43ed1ddbef887f905eb52a12dbb"
+  }
+}

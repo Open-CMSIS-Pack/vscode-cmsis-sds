@@ -1,10 +1,31 @@
 [
     {
+        "name": "cmsis-timeline-ui",
+        "version": "0.2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui",
+        "license": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE"
+    },
+    {
+        "name": "cmsis-timeline-ui viewer backend and report runtime",
+        "version": "6113591e8f9a0e953f9b395e5cfe73c617c8a6cc (with local adaptations)",
+        "spdx": "Apache-2.0",
+        "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui",
+        "license": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE"
+    },
+    {
+        "name": "ws",
+        "version": "8.23.1",
+        "spdx": "MIT",
+        "url": "https://github.com/websockets/ws",
+        "license": "https://github.com/websockets/ws/blob/8.23.1/LICENSE"
+    },
+    {
         "name": "SDS-Toolbox",
-        "version": "3.1.0",
+        "version": "3.1.0-35-g49b798a (nightly run 47003356989)",
         "spdx": "Apache-2.0",
         "url": "https://github.com/ARM-software/SDS-Framework",
-        "license": "https://github.com/ARM-software/SDS-Framework/blob/v3.1.0/LICENSE"
+        "license": "https://github.com/ARM-software/SDS-Framework/blob/49b798a80b51235e1104e835023ecd8c89edf931/LICENSE"
     },
     {
         "name": "xml2js",
@@ -119,13 +140,6 @@
         "license": "https://github.com/serialport/node-serialport/blob/main/LICENSE"
     },
     {
-        "name": "antd",
-        "version": "6.6.8",
-        "spdx": "MIT",
-        "url": "https://github.com/ant-design/ant-design",
-        "license": "https://github.com/ant-design/ant-design/blob/master/LICENSE"
-    },
-    {
         "name": "debug",
         "version": "4.4.3",
         "spdx": "MIT",
@@ -147,20 +161,6 @@
         "license": "https://github.com/prebuild/node-gyp-build/blob/master/LICENSE"
     },
     {
-        "name": "react",
-        "version": "18.3.1",
-        "spdx": "MIT",
-        "url": "https://github.com/facebook/react",
-        "license": "https://github.com/facebook/react/blob/main/LICENSE"
-    },
-    {
-        "name": "react-dom",
-        "version": "18.3.1",
-        "spdx": "MIT",
-        "url": "https://github.com/facebook/react",
-        "license": "https://github.com/facebook/react/blob/main/LICENSE"
-    },
-    {
         "name": "serialport",
         "version": "13.0.0",
         "spdx": "MIT",
@@ -180,19 +180,5 @@
         "spdx": "MIT",
         "url": "https://github.com/yargs/yargs",
         "license": "https://github.com/yargs/yargs/blob/main/LICENSE"
-    },
-    {
-        "name": "@ant-design/charts",
-        "version": "2.6.7",
-        "spdx": "MIT",
-        "url": "https://github.com/ant-design/ant-design-charts",
-        "license": "https://github.com/ant-design/ant-design-charts/blob/master/LICENSE"
-    },
-    {
-        "name": "@ant-design/icons",
-        "version": "6.3.4",
-        "spdx": "MIT",
-        "url": "https://github.com/ant-design/ant-design-icons",
-        "license": "https://github.com/ant-design/ant-design-icons/blob/master/LICENSE"
     }
 ]

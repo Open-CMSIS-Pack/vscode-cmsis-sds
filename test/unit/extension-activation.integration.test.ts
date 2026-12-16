@@ -21,10 +21,22 @@ import * as path from 'path';
 
 const monitorStartMock = vi.fn(async () => undefined);
 const createTreeViewMock = vi.fn();
-const registerWebviewPanelSerializerMock = vi.fn(() => ({ dispose: vi.fn() }));
-const executeCommandMock = vi.fn(async () => undefined);
+const createWebviewPanelMock = vi.fn();
+const registerWebviewPanelSerializerMock = vi.fn((_viewType: string, _serializer: vscode.WebviewPanelSerializer) => ({ dispose: vi.fn() }));
+const previewBackend = vi.hoisted(() => ({
+    openView: vi.fn(), call: vi.fn(), closeView: vi.fn(), dispose: vi.fn(), onViewEvent: vi.fn(), onStopped: vi.fn(),
+}));
+const createPreviewBackend = vi.hoisted(() => vi.fn(() => previewBackend));
+const observePreviewDiagnostics = vi.hoisted(() => vi.fn(() => ({ dispose: vi.fn() })));
+vi.mock('../../src/backend/systemAnalyzer', () => ({ createFileSdsBackend: createPreviewBackend, observeSdsDiagnostics: observePreviewDiagnostics }));
+const writePreviewReport = vi.hoisted(() => vi.fn());
+const writePreviewTable = vi.hoisted(() => vi.fn());
+vi.mock('../../src/backend/reportService', () => ({ writeSystemAnalyzerReport: writePreviewReport, writeSystemAnalyzerTable: writePreviewTable,
+    createReportService: () => ({ createReport: vi.fn(), dispose: vi.fn() }) }));
+const executeCommandMock = vi.fn<(id: string, ...args: unknown[]) => Promise<unknown>>(async () => undefined);
 const registerCommandMock = vi.fn((_id: string, callback: (...args: unknown[]) => unknown) => callback);
 const onDidChangeConfigurationMock = vi.fn(() => ({ dispose: vi.fn() }));
+const mockEnv = { uiKind: 1, remoteName: undefined as string | undefined, asExternalUri: vi.fn() };
 
 let checkboxHandler: ((changes: { items: Array<[unknown, number]> }) => void) | undefined;
 
@@ -55,7 +67,9 @@ const explorerProviderMethods = {
 const configManagerMethods = {
     dispose: vi.fn(),
     setConfigFile: vi.fn(),
-    getConfigFile: vi.fn(() => undefined),
+    getConfigFile: vi.fn<() => string | undefined>(() => undefined),
+    getConfig: vi.fn(),
+    onDidChangeConfig: vi.fn((_listener: () => void) => ({ dispose: vi.fn() })),
 };
 
 vi.mock('vscode', () => {
@@ -72,6 +86,7 @@ vi.mock('vscode', () => {
     return {
         window: {
             createTreeView: createTreeViewMock,
+            createWebviewPanel: createWebviewPanelMock,
             registerWebviewPanelSerializer: registerWebviewPanelSerializerMock,
             showErrorMessage: vi.fn(),
             showWarningMessage: vi.fn(),
@@ -100,7 +115,12 @@ vi.mock('vscode', () => {
         },
         Uri: {
             file: (fsPath: string) => ({ fsPath }),
+            parse: (value: string) => ({ toString: () => value }),
+            joinPath: (base: { fsPath: string }, ...segments: string[]) => ({ fsPath: path.join(base.fsPath, ...segments) }),
         },
+        env: mockEnv,
+        UIKind: { Desktop: 1 },
+        ViewColumn: { Active: -1 },
         ConfigurationTarget: {
             Workspace: 0,
         },
@@ -141,6 +161,8 @@ vi.mock('../../src/controller/sdsioConfigManager', () => {
         dispose = configManagerMethods.dispose;
         setConfigFile = configManagerMethods.setConfigFile;
         getConfigFile = configManagerMethods.getConfigFile;
+        getConfig = configManagerMethods.getConfig;
+        onDidChangeConfig = configManagerMethods.onDidChangeConfig;
     }
 
     return {
@@ -189,14 +211,6 @@ vi.mock('../../src/providers/sdsExplorerProvider', () => {
     };
 });
 
-vi.mock('../../src/viewer/sdsViewerPanel', () => ({
-    SdsViewerPanel: { viewType: 'arm-sds.viewer', createOrShow: vi.fn(), revive: vi.fn() },
-}));
-
-vi.mock('../../src/viewer/sdsMediaViewerPanel', () => ({
-    SdsMediaViewerPanel: { viewType: 'arm-sds.mediaViewer', createOrShow: vi.fn(), revive: vi.fn() },
-}));
-
 vi.mock('../../src/sds', () => ({
     parseSdsFile: vi.fn(),
     decodeAllRecords: vi.fn(),
@@ -208,6 +222,8 @@ vi.mock('../../src/sds', () => ({
 describe('activate integration wiring', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        executeCommandMock.mockReset();
+        executeCommandMock.mockResolvedValue(undefined);
         checkboxHandler = undefined;
     });
 
@@ -241,31 +257,426 @@ describe('activate integration wiring', () => {
         ]);
     });
 
-    it.each(['arm-sds.viewer', 'arm-sds.mediaViewer'])('registers a serializer that restores saved %s tabs', async viewType => {
+    it('registers only the System Analyzer serializer and retires legacy viewer restoration', async () => {
         const extension = await import('../../src/extension');
-        const { SdsMediaViewerPanel } = await import('../../src/viewer/sdsMediaViewerPanel');
-        const { SdsViewerPanel } = await import('../../src/viewer/sdsViewerPanel');
         const context = {
             subscriptions: [] as unknown[],
             extensionPath: 'c:/workspace/ext',
             extensionUri: { fsPath: 'c:/workspace/ext' },
         };
         extension.activate(context as never);
+        expect(registerWebviewPanelSerializerMock.mock.calls.map(([type]) => type)).toEqual(['arm-sds.systemAnalyzerPreview']);
+        expect(context.subscriptions).toContain(registerWebviewPanelSerializerMock.mock.results[0].value);
+        expect(createWebviewPanelMock).not.toHaveBeenCalled();
+    });
 
-        expect(registerWebviewPanelSerializerMock).toHaveBeenCalledWith(viewType, {
-            deserializeWebviewPanel: expect.any(Function),
-        });
-        const calls = registerWebviewPanelSerializerMock.mock.calls as unknown as Array<[string, {
-            deserializeWebviewPanel: (panel: unknown, state: unknown) => Promise<void>;
-        }]>;
-        const index = calls.findIndex(([type]) => type === viewType);
-        expect(context.subscriptions).toContain(registerWebviewPanelSerializerMock.mock.results[index].value);
-        const serializer = calls[index][1];
-        const panel = {};
-        const state = { sdsFilePath: path.join(os.tmpdir(), 'camera.0.sds') };
-        await serializer.deserializeWebviewPanel(panel, state);
-        const viewer = viewType === 'arm-sds.viewer' ? SdsViewerPanel : SdsMediaViewerPanel;
-        expect(viewer.revive).toHaveBeenCalledWith(panel, context.extensionUri, state, expect.anything());
+    it.each(['direct path', 'direct URI', 'sidebar item', 'numeric alias', 'media alias', 'quick open', 'file picker'])(
+        'opens only System Analyzer from %s through the normal recording factory', async entry => {
+            const extension = await import('../../src/extension');
+            const editor = await import('vscode');
+            const root = path.join(os.tmpdir(), 'test-sds-routing');
+            const filePath = path.join(root, 'capture.0.sds');
+            const uri = { ...editor.Uri.file(filePath), scheme: 'file' };
+            let disposed: (() => void) | undefined;
+            const panel = {
+                webview: { html: '', cspSource: 'https://webview.invalid', options: {},
+                    asWebviewUri: vi.fn(() => 'https://webview.invalid/assets') },
+                onDidDispose: (listener: () => void) => { disposed = listener; return { dispose: () => { disposed = undefined; } }; },
+                dispose: vi.fn(() => disposed?.()),
+            };
+            createWebviewPanelMock.mockReturnValueOnce(panel);
+            previewBackend.openView.mockResolvedValue({ url: 'ws://127.0.0.1:12345/viewer', token: 'routing-token', sourceId: 'routing-source' });
+            previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
+            previewBackend.onStopped.mockReturnValue({ dispose: vi.fn() });
+            configManagerMethods.getConfigFile.mockReturnValue(undefined);
+            extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+            const command = (id: string) => {
+                const callback = registerCommandMock.mock.calls.find(([registered]) => registered === id)?.[1];
+                if (!callback) { throw new Error(`Command was not registered: ${id}`); }
+                return callback;
+            };
+            executeCommandMock.mockImplementation(async (id, ...args) => command(id)(...args));
+            try {
+                if (entry === 'file picker') {
+                    vi.mocked(editor.window.showOpenDialog).mockResolvedValueOnce([uri]);
+                    await command('arm-sds.openSystemAnalyzerPreview')();
+                } else if (entry === 'quick open') {
+                    vi.mocked(editor.workspace.findFiles).mockResolvedValueOnce([uri]);
+                    vi.mocked(editor.window.showQuickPick).mockImplementationOnce(async (items: unknown) => Array.isArray(items) ? items[0] : undefined);
+                    await command('arm-sds.quickOpen')();
+                } else if (entry === 'numeric alias' || entry === 'media alias') {
+                    await command(entry === 'numeric alias' ? 'arm-sds.openViewer' : 'arm-sds.openMediaViewer')(filePath);
+                } else {
+                    await command('arm-sds.openSystemAnalyzerPreview')(entry === 'direct path' ? filePath : entry === 'direct URI' ? uri : { filePath, itemType: 'sdsFile' });
+                }
+                if (entry === 'file picker') expect(editor.window.showOpenDialog).toHaveBeenCalledOnce();
+                else expect(editor.window.showOpenDialog).not.toHaveBeenCalled();
+                expect(createWebviewPanelMock).toHaveBeenCalledOnce();
+                expect(createWebviewPanelMock.mock.calls[0].slice(0, 2)).toEqual(['arm-sds.systemAnalyzerPreview', 'System Analyzer']);
+                expect(createPreviewBackend).toHaveBeenCalledOnce();
+                expect(createPreviewBackend).toHaveBeenCalledWith(root, filePath, undefined,
+                    expect.objectContaining({ files: expect.arrayContaining([filePath]) }));
+                expect(panel.webview.html).toContain('https://webview.invalid/assets/viewer.js');
+                expect(editor.window.showErrorMessage).not.toHaveBeenCalled();
+                if (entry.endsWith('alias') || entry === 'quick open') {
+                    expect(executeCommandMock).toHaveBeenCalledWith('arm-sds.openSystemAnalyzerPreview', filePath);
+                }
+            } finally {
+                await extension.deactivate();
+            }
+            expect(previewBackend.dispose).toHaveBeenCalledOnce();
+        },
+    );
+
+    it('reuses pending and restored acquisition panels, releases closed or failed views, and separates live and standalone views', async () => {
+        const extension = await import('../../src/extension');
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sds-group-routing-'));
+        for (const name of ['accel.walk.sds', 'camera.walk.p.sds', 'audio.walk.sds']) fs.writeFileSync(path.join(root, name), '');
+        const makePanel = () => {
+            let listener: (() => void) | undefined;
+            return { webview: { html: '', cspSource: 'https://webview.invalid', options: {}, asWebviewUri: () => 'https://webview.invalid/assets' },
+                onDidDispose: (callback: () => void) => { listener = callback; return { dispose: () => { listener = undefined; } }; },
+                reveal: vi.fn(), dispose: vi.fn(() => listener?.()),
+            };
+        };
+        createWebviewPanelMock.mockImplementation(makePanel);
+        configManagerMethods.getConfigFile.mockReturnValue(undefined);
+        const binding = { url: 'ws://127.0.0.1:12345/viewer', token: 'group-token', sourceId: 'group-source' };
+        previewBackend.openView.mockResolvedValue(binding);
+        previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
+        previewBackend.onStopped.mockReturnValue({ dispose: vi.fn() });
+        let release: (value: typeof binding) => void = () => {};
+        previewBackend.openView.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+        extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+        const command = (id: string) => registerCommandMock.mock.calls.find(([registered]) => registered === id)![1];
+        const open = command('arm-sds.openSystemAnalyzerPreview');
+        try {
+            const pending = open(path.join(root, 'accel.walk.sds'));
+            await open({ filePath: path.join(root, 'camera.walk.p.sds'), itemType: 'sdsFile' });
+            expect(createWebviewPanelMock).toHaveBeenCalledOnce();
+            expect(createPreviewBackend).toHaveBeenCalledOnce();
+            const first = createWebviewPanelMock.mock.results[0].value;
+            expect(first.reveal).toHaveBeenCalledOnce();
+            const restored = makePanel();
+            const serializer = registerWebviewPanelSerializerMock.mock.calls.find(([type]) => type === 'arm-sds.systemAnalyzerPreview')![1];
+            await serializer.deserializeWebviewPanel(restored as never, { version: 1, filePath: path.join(root, 'audio.walk.sds') });
+            expect(restored.dispose).toHaveBeenCalledOnce();
+            expect(createPreviewBackend).toHaveBeenCalledOnce();
+            release(binding); await pending;
+            first.dispose();
+            await open(path.join(root, 'camera.walk.p.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(2);
+            const added = path.join(root, 'imu.walk.sds');
+            fs.writeFileSync(added, '');
+            await open(added);
+            expect(createPreviewBackend).toHaveBeenCalledTimes(3);
+            expect(createWebviewPanelMock.mock.results[1].value.dispose).toHaveBeenCalledOnce();
+            expect(createPreviewBackend.mock.calls[2][3].files).toContain(added);
+            fs.unlinkSync(added);
+            await open(path.join(root, 'accel.walk.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(4);
+            expect(createWebviewPanelMock.mock.results[2].value.dispose).toHaveBeenCalledOnce();
+            expect(createPreviewBackend.mock.calls[3][3].files).not.toContain(added);
+            await command('arm-sds.openSystemAnalyzerLivePreview')(path.join(root, 'accel.walk.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(5);
+            await open(path.join(root, 'standalone.sds')); await open(path.join(root, 'standalone.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(7);
+            previewBackend.openView.mockRejectedValueOnce(new Error('Startup failed'));
+            await open(path.join(root, 'accel.1.sds'));
+            await open(path.join(root, 'camera.1.p.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(9);
+        } finally { release(binding); await extension.deactivate(); createWebviewPanelMock.mockReset(); fs.rmSync(root, { recursive: true, force: true }); }
+    });
+
+    it.each(['restored', 'live opened', 'live restored', 'invalid live mode', 'invalid state', 'stale config', 'invalid endpoint', 'disposed during startup', 'late authorization', 'worker exited',
+        'metadata directory changed', 'work directory changed', 'configuration switched', 'settings changed during startup', 'stream association changed'])(
+        'manages the System Analyzer binding when %s', async scenario => {
+            const extension = await import('../../src/extension');
+            const editor = await import('vscode');
+            const root = path.join(os.tmpdir(), 'test-sds-extension');
+            const workdir = path.join(root, 'data');
+            const filePath = path.join(workdir, 'camera.0.sds');
+            const configPath = path.join(root, 'active.sdsio.yml');
+            const live = scenario === 'live opened' || scenario === 'live restored';
+            const streamChanged = scenario === 'stream association changed';
+            const config = { workdir, metadir: path.join(root, 'metadata'), streamNames: new Set(streamChanged ? ['camera'] : []) };
+            const settingsChanged = streamChanged || ['metadata directory changed', 'work directory changed', 'configuration switched', 'settings changed during startup'].includes(scenario);
+            const configured = settingsChanged || scenario === 'restored' || scenario === 'live restored';
+            const binding = { url: scenario === 'invalid endpoint' ? 'ws://example.invalid/viewer' : 'ws://127.0.0.1:12345/viewer',
+                token: 'fresh-token', sourceId: 'new-source' };
+            const unsubscribe = vi.fn();
+            const unsubscribeStopped = vi.fn();
+            previewBackend.onViewEvent.mockReturnValue({ dispose: unsubscribe });
+            previewBackend.onStopped.mockReturnValue({ dispose: unsubscribeStopped });
+            previewBackend.openView.mockResolvedValue(binding);
+            let disposed: (() => void) | undefined;
+            const panel = {
+                webview: { html: '', cspSource: 'https://webview.invalid', options: {},
+                    asWebviewUri: vi.fn(() => 'https://webview.invalid/assets') },
+                onDidDispose: (listener: () => void) => {
+                    disposed = listener;
+                    return { dispose: () => { disposed = undefined; } };
+                },
+                dispose: vi.fn(() => disposed?.()),
+            };
+            if (scenario === 'disposed during startup' || scenario === 'late authorization') {
+                previewBackend.openView.mockImplementationOnce(async () => {
+                    panel.dispose();
+                    if (scenario === 'late authorization') { return binding; }
+                    throw new Error('Backend closed during startup');
+                });
+            }
+            function changeSettings() {
+                const listener = configManagerMethods.onDidChangeConfig.mock.calls[0][0];
+                configManagerMethods.getConfigFile.mockReturnValueOnce(configPath);
+                configManagerMethods.getConfig.mockReturnValueOnce({ ...config, streamNames: new Set([...config.streamNames, 'unrelated']) });
+                listener();
+                expect(panel.dispose).not.toHaveBeenCalled();
+                configManagerMethods.getConfigFile.mockReturnValueOnce(scenario === 'configuration switched' ? undefined : configPath);
+                const changedConfig = streamChanged ? { ...config, streamNames: new Set(['unrelated']) } : scenario === 'configuration switched' ? config :
+                    { ...config, [scenario === 'work directory changed' ? 'workdir' : 'metadir']: root };
+                configManagerMethods.getConfig.mockReturnValueOnce(changedConfig);
+                listener();
+            }
+            if (scenario === 'settings changed during startup') {
+                previewBackend.openView.mockImplementationOnce(async () => {
+                    changeSettings();
+                    return binding;
+                });
+            }
+            extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+            if (configured) {
+                configManagerMethods.getConfigFile.mockReturnValueOnce(configPath);
+                configManagerMethods.getConfig.mockReturnValueOnce(config);
+            }
+            const serializer = registerWebviewPanelSerializerMock.mock.calls.find(([type]) => type === 'arm-sds.systemAnalyzerPreview')?.[1];
+            if (!serializer) { throw new Error('Expected a preview serializer'); }
+            const state = { version: 1, filePath,
+                ...(scenario === 'stale config' || configured ? { configPath } : {}),
+                ...(live || scenario === 'invalid live mode' ? { live } : {}),
+                ...(scenario === 'invalid state' ? { token: 'old-token' } : {}) };
+            if (scenario === 'live opened') {
+                createWebviewPanelMock.mockReturnValueOnce(panel);
+                vi.mocked(editor.window.showOpenDialog).mockResolvedValueOnce([{ ...editor.Uri.file(filePath), scheme: 'file' }]);
+                const command = registerCommandMock.mock.calls.find(([id]) => id === 'arm-sds.openSystemAnalyzerLivePreview')?.[1];
+                if (!command) { throw new Error('Expected a live preview command'); }
+                await command();
+            } else {
+                await serializer.deserializeWebviewPanel(panel as unknown as vscode.WebviewPanel, state);
+            }
+
+            if (scenario === 'invalid state' || scenario === 'invalid live mode' || scenario === 'stale config') {
+                expect(createPreviewBackend).not.toHaveBeenCalled();
+                expect(panel.dispose).toHaveBeenCalledOnce();
+                expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining(scenario === 'stale config'
+                    ? 'configuration for this view is no longer active' : 'Invalid System Analyzer source descriptor'));
+                await extension.deactivate();
+                return;
+            }
+            expect(createPreviewBackend).toHaveBeenCalledWith(root, filePath,
+                configured ? { workdir, metadir: config.metadir, streamNames: config.streamNames, ...(streamChanged ? { streamName: 'camera' } : {}), ...(live && { live }) } : live ? { live } : undefined,
+                expect.objectContaining({ files: expect.arrayContaining([filePath]) }));
+            if (scenario === 'restored' || live || scenario === 'worker exited' || (settingsChanged && scenario !== 'settings changed during startup')) {
+                expect(panel.webview.options).toEqual({ enableScripts: true, localResourceRoots: [{ fsPath: path.join(root, 'out', 'system-analyzer', 'assets') }] });
+                expect(panel.webview.html).toContain('https://webview.invalid/assets/viewer.js');
+                expect(panel.webview.html).toContain(`acquireVsCodeApi().setState(${JSON.stringify(state)});`);
+                expect(panel.webview.html).toContain('"token":"fresh-token"');
+                if (scenario === 'worker exited') {
+                    previewBackend.onStopped.mock.calls[0][0](new Error('Worker exited unexpectedly'));
+                    expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Worker exited unexpectedly'));
+                    expect(panel.dispose).toHaveBeenCalledOnce();
+                } else if (settingsChanged) {
+                    changeSettings();
+                } else {
+                    const listener = previewBackend.onViewEvent.mock.calls[0][1];
+                    expect(() => listener('viewState', { cursor: 1 })).not.toThrow();
+                    expect(() => listener('openSignal', {})).toThrow('Separate signal windows are unavailable');
+                    expect(() => listener('openMedia', {})).toThrow('Separate media windows are unavailable');
+                    expect(() => listener('export', { format: 'unsupported' })).toThrow('This action is not available');
+                }
+            } else {
+                expect(panel.webview.html).toBe('');
+                expect(panel.dispose).toHaveBeenCalledOnce();
+            }
+            if (scenario === 'live opened') { panel.dispose(); }
+            await extension.deactivate();
+            expect(previewBackend.dispose).toHaveBeenCalledOnce();
+            expect(previewBackend.closeView).not.toHaveBeenCalled();
+            if (settingsChanged) {
+                expect(panel.dispose).toHaveBeenCalledOnce();
+                expect(editor.window.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('Reopen the System Analyzer'));
+            }
+            if (configured) {
+                expect(configManagerMethods.onDidChangeConfig.mock.results[0].value?.dispose).toHaveBeenCalledOnce();
+            } else {
+                expect(configManagerMethods.onDidChangeConfig).not.toHaveBeenCalled();
+            }
+            if (scenario === 'disposed during startup' || scenario === 'late authorization' || scenario === 'settings changed during startup') {
+                expect(previewBackend.onStopped).not.toHaveBeenCalled();
+                expect(editor.window.showErrorMessage).not.toHaveBeenCalled();
+            } else {
+                expect(unsubscribe).toHaveBeenCalledOnce();
+                expect(unsubscribeStopped).toHaveBeenCalledOnce();
+            }
+        },
+    );
+
+    it.each(['html', 'analysis', 'csv', 'tsv', 'cancel'])('routes %s reports through a full capture and preserves presentation-only selection', async format => {
+        const extension = await import('../../src/extension');
+        const editor = await import('vscode');
+        const root = os.tmpdir(), filePath = path.join(root, 'recording.0.sds');
+        let onDispose: (() => void) | undefined;
+        const panel = { webview: { html: '', cspSource: 'https://webview.invalid', options: {}, asWebviewUri: () => 'https://webview.invalid/assets' },
+            onDidDispose: (listener: () => void) => { onDispose = listener; return { dispose: vi.fn() }; }, dispose: () => onDispose?.() };
+        previewBackend.openView.mockResolvedValue({ url: 'ws://127.0.0.1:12345/viewer', token: 'report-token', sourceId: 'recording' });
+        previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
+        previewBackend.onStopped.mockReturnValue({ dispose: vi.fn() });
+        const capture = { streams: [{ id: 'sds' }] };
+        previewBackend.call.mockResolvedValue(capture);
+        writePreviewReport.mockResolvedValue(path.join(root, 'report.html'));
+        const output = path.join(root, format === 'csv' || format === 'tsv' ? 'report.' + format : 'report.html');
+        vi.mocked(editor.window.showSaveDialog).mockResolvedValue({ ...editor.Uri.file(output), scheme: 'file' });
+        vi.mocked(editor.window.showInputBox).mockResolvedValue(format === 'cancel' ? undefined : 'Local evidence E1');
+        extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+        try {
+            const serializer = registerWebviewPanelSerializerMock.mock.calls.find(([id]) => id === 'arm-sds.systemAnalyzerPreview')![1];
+            await serializer.deserializeWebviewPanel(panel as unknown as vscode.WebviewPanel, { version: 1, filePath });
+            const state = { format: format === 'cancel' ? 'analysis' : format, streamIds: [], signalIds: [], start: 12, end: 13 };
+            await previewBackend.onViewEvent.mock.calls[0][1]('export', state);
+            if (format === 'cancel') {
+                expect(previewBackend.call).not.toHaveBeenCalled();
+                expect(writePreviewReport).not.toHaveBeenCalled();
+            } else {
+                expect(previewBackend.call).toHaveBeenCalledWith('exportCapture', {}, 'report-token', { signal: expect.any(AbortSignal) });
+                if (format === 'csv' || format === 'tsv') {
+                    expect(writePreviewTable).toHaveBeenCalledWith(root, output, capture, format, state, expect.any(AbortSignal));
+                    expect(writePreviewReport).not.toHaveBeenCalled();
+                } else {
+                    expect(writePreviewReport).toHaveBeenCalledWith(root, output, capture,
+                        expect.objectContaining({ state, modules: [], ...(format === 'analysis' ? { narrative: 'Local evidence E1' } : {}) }));
+                }
+                expect(editor.window.showInputBox).toHaveBeenCalledTimes(format === 'analysis' ? 1 : 0);
+            }
+        } finally { await extension.deactivate(); }
+        expect(previewBackend.dispose).toHaveBeenCalledOnce();
+    });
+
+    it('retains mounted custom modules in reports after unregistration and omits them from later viewers', async () => {
+        const extension = await import('../../src/extension');
+        const editor = await import('vscode');
+        const root = os.tmpdir(), filePath = path.join(root, 'custom.0.sds'), output = path.join(root, 'custom.html');
+        const source = 'registerView({version: 1, id: "module-lifetime-marker", label: "Test module", placement: "signal", match: () => true, draw: () => {}});';
+        const makePanel = () => {
+            let onDispose: (() => void) | undefined;
+            return { webview: { html: '', cspSource: 'https://webview.invalid', options: {}, asWebviewUri: () => 'https://webview.invalid/assets' },
+                onDidDispose: (listener: () => void) => { onDispose = listener; return { dispose: vi.fn() }; }, dispose: () => onDispose?.() };
+        };
+        const first = makePanel(), later = makePanel();
+        createWebviewPanelMock.mockReturnValueOnce(first).mockReturnValueOnce(later);
+        previewBackend.openView.mockResolvedValue({ url: 'ws://127.0.0.1:12345/viewer', token: 'module-token', sourceId: 'custom' });
+        previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
+        previewBackend.onStopped.mockReturnValue({ dispose: vi.fn() });
+        const capture = { streams: [{ id: 'sds' }] };
+        previewBackend.call.mockResolvedValue(capture);
+        writePreviewReport.mockResolvedValue(output);
+        vi.mocked(editor.window.showSaveDialog).mockResolvedValue({ ...editor.Uri.file(output), scheme: 'file' });
+        configManagerMethods.getConfigFile.mockReturnValue(undefined);
+        const api = extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+        expect(api.createReport).toBeTypeOf('function');
+        const registration = api.registerViewModule('lifetime-test', source);
+        try {
+            const open = registerCommandMock.mock.calls.find(([id]) => id === 'arm-sds.openSystemAnalyzerPreview')![1];
+            await open(filePath);
+            expect(first.webview.html).toContain(source);
+            registration.dispose();
+            expect(first.webview.html).toContain(source);
+            await open(path.join(root, 'custom.1.sds'));
+            expect(later.webview.html).not.toContain(source);
+            const state = { format: 'html', streamIds: [], signalIds: [] };
+            await previewBackend.onViewEvent.mock.calls[0][1]('export', state);
+            expect(writePreviewReport).toHaveBeenCalledWith(root, output, capture,
+                expect.objectContaining({ state, modules: [source], signal: expect.any(AbortSignal) }));
+            expect(editor.window.showOpenDialog).not.toHaveBeenCalled();
+            expect(editor.window.showErrorMessage).not.toHaveBeenCalled();
+        } finally { await extension.deactivate(); }
+        expect(previewBackend.dispose).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['http://127.0.0.1:54321/viewer', 'https://tunnel.invalid/viewer?access=secret', 'failed', 'disposed'])(
+        'resolves a fresh remote preview endpoint: %s', async endpoint => {
+            const extension = await import('../../src/extension');
+            const editor = await import('vscode');
+            const root = os.tmpdir();
+            const filePath = path.join(root, 'remote.sds');
+            let onDispose: (() => void) | undefined;
+            const panel = {
+                webview: { html: '', cspSource: 'https://webview.invalid', options: {}, asWebviewUri: () => 'https://webview.invalid/assets' },
+                onDidDispose: (listener: () => void) => { onDispose = listener; return { dispose: vi.fn() }; },
+                dispose: vi.fn(() => onDispose?.()),
+            };
+            mockEnv.remoteName = 'ssh-remote';
+            mockEnv.asExternalUri.mockImplementation(async () => {
+                if (endpoint === 'failed') { throw new Error('Do not disclose access=secret'); }
+                if (endpoint === 'disposed') { panel.dispose(); }
+                return { toString: () => endpoint };
+            });
+            previewBackend.openView.mockResolvedValue({ url: 'ws://127.0.0.1:12345/viewer', token: 'session-secret', sourceId: 'remote' });
+            previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
+            previewBackend.onStopped.mockReturnValue({ dispose: vi.fn() });
+            createWebviewPanelMock.mockReturnValue(panel);
+            vi.mocked(editor.window.showOpenDialog).mockResolvedValueOnce([{ ...editor.Uri.file(filePath), scheme: 'vscode-remote' }]);
+            extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+            try {
+                const open = registerCommandMock.mock.calls.find(([id]) => id === 'arm-sds.openSystemAnalyzerPreview')?.[1];
+                await open?.();
+                expect(mockEnv.asExternalUri).toHaveBeenCalledTimes(1);
+                expect(mockEnv.asExternalUri.mock.calls[0][0].toString()).toBe('http://127.0.0.1:12345/viewer');
+                if (endpoint === 'failed' || endpoint === 'disposed') {
+                    expect(panel.webview.html).toBe('');
+                    expect(panel.dispose).toHaveBeenCalledOnce();
+                    if (endpoint === 'failed') {
+                        expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Could not forward'));
+                        expect(JSON.stringify(vi.mocked(editor.window.showErrorMessage).mock.calls)).not.toContain('access=secret');
+                    }
+                } else {
+                    const websocket = endpoint.replace(/^http/, 'ws');
+                    expect(panel.webview.html).toContain(JSON.stringify(websocket));
+                    const state = panel.webview.html.match(/setState\((.*)\);/)?.[1];
+                    expect(JSON.parse(state!)).toEqual({ version: 1, filePath });
+                    expect(panel.webview.html).toContain(`connect-src ${websocket.split('?')[0]};`);
+                    expect(editor.window.showErrorMessage).not.toHaveBeenCalled();
+                }
+            } finally {
+                mockEnv.remoteName = undefined;
+                await extension.deactivate();
+            }
+            expect(previewBackend.dispose).toHaveBeenCalledOnce();
+        },
+    );
+
+    it.each(['browser host', 'non-file selection'])('rejects a preview command on %s before creating a backend', async scenario => {
+        const extension = await import('../../src/extension');
+        const editor = await import('vscode');
+        const root = os.tmpdir();
+        extension.activate({ subscriptions: [], extensionPath: root, extensionUri: { fsPath: root } } as never);
+        const open = registerCommandMock.mock.calls.find(([id]) => id === 'arm-sds.openSystemAnalyzerPreview')?.[1];
+        if (!open) { throw new Error('Expected a preview command'); }
+        const picker = vi.mocked(editor.window.showOpenDialog);
+        if (scenario === 'browser host') {
+            mockEnv.uiKind = 2;
+        } else {
+            picker.mockResolvedValueOnce([{ ...editor.Uri.file(path.join(root, 'recording.sds')), scheme: 'untitled' }]);
+        }
+        try {
+            await open();
+            expect(picker).toHaveBeenCalledTimes(scenario === 'browser host' ? 0 : 1);
+            expect(createPreviewBackend).not.toHaveBeenCalled();
+            expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining(scenario === 'browser host'
+                ? 'requires desktop VS Code' : 'Select an SDS recording on the extension host'));
+        } finally {
+            mockEnv.uiKind = 1;
+            await extension.deactivate();
+        }
     });
 
     it('registers the explorer provider for disposal on deactivation', async () => {
@@ -304,6 +715,7 @@ describe('activate integration wiring', () => {
             'arm-sds.openGroupMetadata',
             expect.any(Function),
         );
+        expect(registerCommandMock).toHaveBeenCalledWith('arm-sds.openSystemAnalyzerLivePreview', expect.any(Function));
     });
 
     it('prepends the SDSIO server directory to new terminal PATH environments', async () => {

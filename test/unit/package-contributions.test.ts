@@ -50,8 +50,20 @@ describe('package.json contributions for merged explorer/flags UI', () => {
         };
     };
 
-    it.each(['arm-sds.viewer', 'arm-sds.mediaViewer'])('activates when VS Code restores %s', viewType => {
-        expect(packageJson.activationEvents).toContain(`onWebviewPanel:${viewType}`);
+    it('restores only the shared System Analyzer viewer', () => {
+        expect(packageJson.activationEvents.filter(event => event.startsWith('onWebviewPanel:')))
+            .toEqual(['onWebviewPanel:arm-sds.systemAnalyzerPreview']);
+    });
+
+    it('removes deprecated media actions and viewer-only settings while retaining live file access', () => {
+        expect(packageJson.contributes.commands.some(command => command.command === 'arm-sds.openMediaViewer')).toBe(false);
+        expect(Object.keys(packageJson.contributes.configuration.properties).some(key => key.startsWith('arm-sds.viewer.'))).toBe(false);
+        for (const menu of Object.values(packageJson.contributes.menus)) {
+            expect(menu.some(item => item.command === 'arm-sds.openMediaViewer')).toBe(false);
+        }
+        expect(packageJson.contributes.menus['view/item/context']).toContainEqual(expect.objectContaining({
+            command: 'arm-sds.openSystemAnalyzerLivePreview', when: 'view == sdsExplorer && viewItem == sdsFile',
+        }));
     });
 
     it('contributes a user-only monitor port with valid TCP port bounds', () => {

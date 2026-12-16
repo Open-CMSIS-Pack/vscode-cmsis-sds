@@ -21,10 +21,10 @@ import * as vscode from 'vscode';
 
 import { SdsExplorerProvider, SdsTreeItem } from '../providers/sdsExplorerProvider';
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
-import { SdsViewerPanel } from '../viewer/sdsViewerPanel';
-import { SdsMediaViewerPanel } from '../viewer/sdsMediaViewerPanel';
 import { decodeAllRecords, exportToCsv, parseMetadataFile, parseSdsFile, SDS_METADATA_EXTENSION } from '../sds';
-import { SDS_FILE_MATCHER } from '../webview/utilities';
+import { SDS_FILE_MATCHER } from '../sds/fileNames';
+import { sdsMetadataCandidates } from '../sds/metadataPaths';
+import { sdsProjectSourceOptions } from '../backend/sdsSourceOptions';
 
 export interface RegisterSdsFileCommandsArgs {
     context: vscode.ExtensionContext;
@@ -34,6 +34,13 @@ export interface RegisterSdsFileCommandsArgs {
 
 export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void {
     const { context, explorerProvider, configManager } = args;
+
+    function metadataPathFor(filePath: string): string | undefined {
+        const project = sdsProjectSourceOptions(filePath, configManager.getConfig(), configManager.getConfigFile());
+        const candidates = sdsMetadataCandidates(filePath, SDS_METADATA_EXTENSION, project);
+        // Match System Analyzer's lookup order. New metadata goes in the preferred location.
+        return candidates.find(candidate => fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined) ?? candidates[0];
+    }
 
     // Open Viewer
     context.subscriptions.push(
@@ -45,7 +52,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     if (!fp) { return; }
                     filePath = fp;
                 }
-                SdsViewerPanel.createOrShow(context.extensionUri, filePath, configManager);
+                await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
                 vscode.window.showErrorMessage(`Failed to open viewer: ${err instanceof Error ? err.message : String(err)}`);
             }
@@ -80,6 +87,9 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     '      unit: \'\'',
                 ].join('\n') + '\n';
                 try {
+                    if (path.dirname(metaPath) !== path.dirname(filePath)) {
+                        fs.mkdirSync(path.dirname(metaPath), { recursive: true });
+                    }
                     fs.writeFileSync(metaPath, template, { encoding: 'utf-8', flag: 'wx' });
                 } catch (err) {
                     if (!isFileExistsError(err)) {
@@ -120,14 +130,9 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
     context.subscriptions.push(
         vscode.commands.registerCommand('arm-sds.exportCsv', async (arg?: SdsTreeItem | vscode.Uri | string) => {
             try {
-                const filePath = resolveSdsPath(arg);
-                if (!filePath) {
-                    const fp = await selectSdsFile();
-                    if (!fp) { return; }
-                    await doExportCsv(fp);
-                    return;
-                }
-                await doExportCsv(filePath);
+                const filePath = resolveSdsPath(arg) || await selectSdsFile();
+                if (!filePath) { return; }
+                await doExportCsv(filePath, metadataPathFor(filePath));
             } catch (err) {
                 vscode.window.showErrorMessage(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
             }
@@ -167,9 +172,9 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     if (!fp) { return; }
                     filePath = fp;
                 }
-                SdsMediaViewerPanel.createOrShow(context.extensionUri, filePath, configManager);
+                await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
-                vscode.window.showErrorMessage(`Failed to open media viewer: ${err instanceof Error ? err.message : String(err)}`);
+                vscode.window.showErrorMessage(`Failed to open System Analyzer: ${err instanceof Error ? err.message : String(err)}`);
             }
         })
     );
@@ -194,7 +199,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                     matchOnDescription: true,
                 });
                 if (pick) {
-                    SdsViewerPanel.createOrShow(context.extensionUri, pick.uri.fsPath, configManager);
+                    await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', pick.uri.fsPath);
                 }
             } catch (err) {
                 vscode.window.showErrorMessage(`Quick open failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -251,27 +256,11 @@ async function selectSdsFile(): Promise<string | undefined> {
     return uris?.[0]?.fsPath;
 }
 
-/**
- * Return the expected metadata (.sds.yml) path for a given .sds file.
- * Pattern: <name>.<index>.sds -> <name>.sds.yml in the same directory.
- * Pattern: <name>.<index>.p.sds -> <name>.sds.yml in the same directory.
- */
-function metadataPathFor(sdsPath: string): string | undefined {
-    const dir = path.dirname(sdsPath);
-    const base = path.basename(sdsPath);
-    const match = base.match(SDS_FILE_MATCHER);
-    if (match) {
-        return path.join(dir, `${match[1]}${SDS_METADATA_EXTENSION}`);
-    }
-    return undefined;
-}
-
 function isFileExistsError(err: unknown): boolean {
     return typeof err === 'object' && err !== null && 'code' in err && (err as NodeJS.ErrnoException).code === 'EEXIST';
 }
 
-async function doExportCsv(sdsPath: string): Promise<void> {
-    const metaPath = metadataPathFor(sdsPath);
+async function doExportCsv(sdsPath: string, metaPath: string | undefined): Promise<void> {
     if (!metaPath || !fs.existsSync(metaPath)) {
         vscode.window.showErrorMessage('No metadata (.sds.yml) file found. Cannot decode data for CSV export.');
         return;

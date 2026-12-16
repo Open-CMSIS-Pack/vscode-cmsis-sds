@@ -148,7 +148,11 @@ function readValue(buf: Buffer, offset: number, type: SdsDataType): number {
     }
 }
 
-function decodeRecordFrame(
+export function sdsFrameTimestamp(timestamp: number, tickFreq: number, subFrameOffsetSeconds: number): number {
+    return timestamp + Math.round(subFrameOffsetSeconds * tickFreq);
+}
+
+export function decodeRecordFrame(
     record: SdsRecord,
     content: SdsContentValue[],
     tickFreq: number,
@@ -158,7 +162,7 @@ function decodeRecordFrame(
 ): SdsDecodedSample {
     const values: { [channelName: string]: number } = {};
     let currentOffset = byteOffset;
-    const timestamp = record.timestamp + Math.round(subFrameOffsetSeconds * tickFreq);
+    const timestamp = sdsFrameTimestamp(record.timestamp, tickFreq, subFrameOffsetSeconds);
 
     for (const ch of content) {
         const baseType = sdsBaseDataType(ch.type);
@@ -503,60 +507,65 @@ export function* parseSdsRecordIterator(filePath: string, options: ParseSdsOptio
  * Build a lightweight index of SDS records using only headers.
  * This avoids loading all record payloads into memory.
  */
-export function indexSdsRecords(filePath: string, options: ParseSdsOptions = DEFAULT_PARSE_SDS_OPTIONS): SdsRecordIndexEntry[] {
-    const strict = options.strict ?? DEFAULT_PARSE_SDS_OPTIONS.strict;
+export function indexSdsRecords(filePath: string, options: ParseSdsOptions & { maxRecords?: number } = DEFAULT_PARSE_SDS_OPTIONS): SdsRecordIndexEntry[] {
     const fd = fs.openSync(filePath, 'r');
-    const headerBuf = Buffer.alloc(RECORD_HEADER_SIZE);
-    let position = 0;
-    let index = 0;
-    const out: SdsRecordIndexEntry[] = [];
-
     try {
-        const fileSize = fs.fstatSync(fd).size;
-
-        while (position < fileSize) {
-            const recordOffset = position;
-            const remainingHeaderBytes = fileSize - position;
-            if (remainingHeaderBytes < RECORD_HEADER_SIZE) {
-                const warning = `Corrupt SDS record at offset ${recordOffset}: incomplete header (${remainingHeaderBytes} of ${RECORD_HEADER_SIZE} bytes available)`;
-                if (strict) {
-                    throw new Error(warning);
-                }
-                break;
-            }
-
-            const headerRead = fs.readSync(fd, headerBuf, 0, RECORD_HEADER_SIZE, position);
-            if (headerRead < RECORD_HEADER_SIZE) {
-                throw new Error(`Corrupt SDS record at offset ${recordOffset}: incomplete header (${headerRead} of ${RECORD_HEADER_SIZE} bytes read)`);
-            }
-
-            const timestamp = headerBuf.readUInt32LE(0);
-            const dataSize = headerBuf.readUInt32LE(4);
-            const dataOffset = position + RECORD_HEADER_SIZE;
-
-            if (dataOffset + dataSize > fileSize) {
-                const warning = `Corrupt SDS record at offset ${recordOffset}: truncated payload (${fileSize - dataOffset} of ${dataSize} bytes available)`;
-                if (strict) {
-                    throw new Error(warning);
-                }
-                break;
-            }
-
-            out.push({
-                recordIndex: index,
-                timestamp,
-                dataSize,
-                dataOffset,
-            });
-
-            position = dataOffset + dataSize;
-            index++;
+        const { records, pendingTail, next } = scanSdsRecordIndex(fd, undefined, options.maxRecords);
+        if (pendingTail && (options.strict ?? DEFAULT_PARSE_SDS_OPTIONS.strict)) {
+            const { kind, available, required } = pendingTail;
+            const reason = kind === 'header' ? 'incomplete header' : 'truncated payload';
+            throw new Error(`Corrupt SDS record at offset ${next.offset}: ${reason} (${available} of ${required} bytes available)`);
         }
+        return records;
     } finally {
         fs.closeSync(fd);
     }
+}
 
-    return out;
+interface SdsIndexPosition {
+    offset: number;
+    recordIndex: number;
+}
+
+interface SdsIndexScan {
+    records: SdsRecordIndexEntry[];
+    next: SdsIndexPosition;
+    pendingTail?: { kind: 'header' | 'payload'; available: number; required: number };
+}
+
+/** Scan complete records from an open file or captured bytes. Verify the retained prefix before resuming. */
+export function scanSdsRecordIndex(source: number | Buffer, from: SdsIndexPosition = { offset: 0, recordIndex: 0 }, maxRecords = Infinity): SdsIndexScan {
+    const fileSize = typeof source === 'number' ? fs.fstatSync(source).size : source.length;
+    let { offset, recordIndex } = from;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > fileSize || !Number.isSafeInteger(recordIndex) || recordIndex < 0) {
+        throw new Error(`Invalid SDS index position ${offset} (record ${recordIndex}) for file size ${fileSize}`);
+    }
+    const header = Buffer.alloc(RECORD_HEADER_SIZE);
+    const records: SdsRecordIndexEntry[] = [];
+    while (offset < fileSize) {
+        const remaining = fileSize - offset;
+        if (remaining < RECORD_HEADER_SIZE) {
+            return { records, next: { offset, recordIndex }, pendingTail: { kind: 'header', available: remaining, required: RECORD_HEADER_SIZE } };
+        }
+        const read = typeof source === 'number' ? fs.readSync(source, header, 0, RECORD_HEADER_SIZE, offset) :
+            source.copy(header, 0, offset, offset + RECORD_HEADER_SIZE);
+        if (read < RECORD_HEADER_SIZE) {
+            throw new Error(`Corrupt SDS record at offset ${offset}: incomplete header (${read} of ${RECORD_HEADER_SIZE} bytes read)`);
+        }
+        const timestamp = header.readUInt32LE(0);
+        const dataSize = header.readUInt32LE(4);
+        const dataOffset = offset + RECORD_HEADER_SIZE;
+        if (dataSize > fileSize - dataOffset) {
+            return { records, next: { offset, recordIndex }, pendingTail: { kind: 'payload', available: fileSize - dataOffset, required: dataSize } };
+        }
+        if (recordIndex >= maxRecords) {
+            throw new Error(`SDS record index exceeds the ${maxRecords}-record limit at byte ${offset}.`);
+        }
+        records.push({ recordIndex, timestamp, dataSize, dataOffset });
+        offset = dataOffset + dataSize;
+        recordIndex++;
+    }
+    return { records, next: { offset, recordIndex } };
 }
 
 function clamp(value: number): number {

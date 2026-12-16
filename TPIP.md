@@ -1,10 +1,13 @@
 # TPIP Report for vscode-cmsis-sds
 
-Generated for release: 0.13.0
+Generated for release: 1.0.0
 
 | *Package* | *Version* | *Repository* | *License* |
 |---|---|---|---|
-| SDS-Toolbox | 3.1.0 | https://github.com/ARM-software/SDS-Framework | [Apache-2.0](https://github.com/ARM-software/SDS-Framework/blob/v3.1.0/LICENSE) |
+| cmsis-timeline-ui | 0.2.0 | https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui | [Apache-2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE) |
+| cmsis-timeline-ui viewer backend and report runtime | 6113591e8f9a0e953f9b395e5cfe73c617c8a6cc (with local adaptations) | https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui | [Apache-2.0](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE) |
+| ws | 8.23.1 | https://github.com/websockets/ws | [MIT](https://github.com/websockets/ws/blob/8.23.1/LICENSE) |
+| SDS-Toolbox | 3.1.0-35-g49b798a (nightly run 47003356989) | https://github.com/ARM-software/SDS-Framework | [Apache-2.0](https://github.com/ARM-software/SDS-Framework/blob/49b798a80b51235e1104e835023ecd8c89edf931/LICENSE) |
 | xml2js | 0.5.0 | https://github.com/Leonidas-from-XIV/node-xml2js | [MIT](https://github.com/Leonidas-from-XIV/node-xml2js/blob/master/LICENSE) |
 | yaml | 2.9.1 | https://github.com/eemeli/yaml | [ISC](https://github.com/eemeli/yaml/blob/main/LICENSE) |
 | @serialport/binding-mock | 10.2.2 | https://github.com/serialport/binding-mock | [MIT](https://github.com/serialport/binding-mock/blob/main/LICENSE) |
@@ -21,14 +24,9 @@ Generated for release: 0.13.0
 | @serialport/parser-slip-encoder | 13.0.0 | https://github.com/serialport/node-serialport | [MIT](https://github.com/serialport/node-serialport/blob/main/LICENSE) |
 | @serialport/parser-spacepacket | 13.0.0 | https://github.com/serialport/node-serialport | [MIT](https://github.com/serialport/node-serialport/blob/main/LICENSE) |
 | @serialport/stream | 13.0.0 | https://github.com/serialport/node-serialport | [MIT](https://github.com/serialport/node-serialport/blob/main/LICENSE) |
-| antd | 6.6.8 | https://github.com/ant-design/ant-design | [MIT](https://github.com/ant-design/ant-design/blob/master/LICENSE) |
 | debug | 4.4.3 | https://github.com/debug-js/debug | [MIT](https://github.com/debug-js/debug/blob/master/LICENSE) |
 | ms | 2.1.3 | https://github.com/vercel/ms | [MIT](https://github.com/vercel/ms/blob/main/LICENSE) |
 | node-gyp-build | 4.8.4 | https://github.com/prebuild/node-gyp-build | [MIT](https://github.com/prebuild/node-gyp-build/blob/master/LICENSE) |
-| react | 18.3.1 | https://github.com/facebook/react | [MIT](https://github.com/facebook/react/blob/main/LICENSE) |
-| react-dom | 18.3.1 | https://github.com/facebook/react | [MIT](https://github.com/facebook/react/blob/main/LICENSE) |
 | serialport | 13.0.0 | https://github.com/serialport/node-serialport | [MIT](https://github.com/serialport/node-serialport/blob/main/LICENSE) |
 | usb | 2.17.0 | https://github.com/node-usb/node-usb | [MIT](https://github.com/node-usb/node-usb/blob/main/LICENSE) |
 | yargs | 18.2.0 | https://github.com/yargs/yargs | [MIT](https://github.com/yargs/yargs/blob/main/LICENSE) |
-| @ant-design/charts | 2.6.7 | https://github.com/ant-design/ant-design-charts | [MIT](https://github.com/ant-design/ant-design-charts/blob/master/LICENSE) |
-| @ant-design/icons | 6.3.4 | https://github.com/ant-design/ant-design-icons | [MIT](https://github.com/ant-design/ant-design-icons/blob/master/LICENSE) |

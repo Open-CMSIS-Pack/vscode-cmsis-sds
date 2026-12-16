@@ -166,7 +166,9 @@ describe('SdsExplorerProvider', () => {
         const group = new SdsTreeItem('stream', 'group', 'stream.sds.yml', 2);
         const info = new SdsTreeItem('No files', 'info', '', 0);
         const metadata = new SdsTreeItem('stream.sds.yml', 'metadataFile', 'c:/workspace/stream.sds.yml', 0);
+        const recording = new SdsTreeItem('stream.0.sds', 'sdsFile', 'c:/workspace/stream.0.sds', 0);
 
+        expect(recording.command).toEqual({ command: 'arm-sds.openSystemAnalyzerPreview', title: 'Open in System Analyzer', arguments: [recording] });
         expect((group.iconPath as { id: string }).id).toBe('library');
         expect(group.collapsibleState).toBe(1);
         expect((info.iconPath as { id: string }).id).toBe('info');
@@ -312,6 +314,9 @@ describe('SdsExplorerProvider', () => {
                         createDirent('ml_in.1.p.sds', 'file'),
                         createDirent('ml_in.rock.2.sds', 'file'),
                         createDirent('ml_in.rock.3.p.sds', 'file'),
+                        createDirent('ml_in.walk.sds', 'file'),
+                        createDirent('ml_in.walk.fast.p.sds', 'file'),
+                        createDirent('ml_in.walk.sds.bak', 'file'),
                     ] as never;
                 default:
                     return [] as never;
@@ -354,7 +359,7 @@ describe('SdsExplorerProvider', () => {
 
         expect(actual).toEqual(new Map([
             ['acc', ['acc.0']],
-            ['ml_in', ['ml_in.0', 'ml_in.1.p', 'ml_in.rock.2', 'ml_in.rock.3.p']],
+            ['ml_in', ['ml_in.0', 'ml_in.1.p', 'ml_in.rock.2', 'ml_in.rock.3.p', 'ml_in.walk', 'ml_in.walk.fast.p']],
         ]));
     });
 
@@ -424,13 +429,14 @@ describe('SdsExplorerProvider', () => {
         expect(imageGroup?.contextValue).toBe('groupMetadata');
         expect(imageGroup?.filePath.replace(/\\/g, '/')).toBe('c:/meta/nested/image.sds.yml');
         expect(imageFile?.command).toEqual({
-            command: 'arm-sds.openMediaViewer',
-            title: 'Open in Media Viewer',
+            command: 'arm-sds.openSystemAnalyzerPreview',
+            title: 'Open in System Analyzer',
             arguments: [imageFile],
         });
         expect((imageFile?.iconPath as { id: string }).id).toBe('paintcan');
         expect(imageFile?.description).toBe('2.0 MB');
         expect(sensorFile?.description).toBe('512 B');
+        expect(sensorFile?.command).toEqual({ command: 'arm-sds.openSystemAnalyzerPreview', title: 'Open in System Analyzer', arguments: [sensorFile] });
         expect(unusedGroup?.contextValue).toBe('groupMetadata');
         expect(unusedGroup?.description).toBe('0 recordings');
         expect(unusedGroup?.children).toEqual([]);
@@ -474,14 +480,39 @@ describe('SdsExplorerProvider', () => {
         ]);
         expect(metadataParseCalls).not.toContainEqual([expect.any(String), expect.objectContaining({ sdsFilePath: expect.any(String) })]);
         expect(cameraFile?.command).toEqual({
-            command: 'arm-sds.openMediaViewer',
-            title: 'Open in Media Viewer',
+            command: 'arm-sds.openSystemAnalyzerPreview',
+            title: 'Open in System Analyzer',
             arguments: [cameraFile],
         });
         expect((cameraFile?.iconPath as { id: string }).id).toBe('paintcan');
     });
 
-    it('scans workdir-only configs and sorts groups before standalone SDS files', async () => {
+    it('naturally sorts all siblings under SDS Files, including metadata-only groups', async () => {
+        const names = [
+            'yyy.2.sds', 'xxx.10.sds', 'solo10.0.sds', 'xxx.walk.10.p.sds',
+            'xxx.2.sds', 'solo3.sds.yml', 'yyy.1.sds', 'solo2.0.sds', 'xxx.walk.2.p.sds', 'xxx.1.sds',
+        ];
+        vi.mocked(fs.readdirSync).mockReturnValue(names.map(name => createDirent(name, 'file')) as never);
+        vi.mocked(fs.existsSync).mockImplementation(file => String(file) === 'c:/work' || String(file).endsWith('solo3.sds.yml'));
+        const configManager = {
+            onDidChangeConfig: vi.fn(),
+            getConfigFile: vi.fn(() => 'active.sdsio.yml'),
+            getConfig: vi.fn(() => ({ workdir: 'c:/work' })),
+        };
+        const provider = new SdsExplorerProvider(configManager as never);
+        const [filesRoot] = await provider.getChildren();
+        const items = await provider.getChildren(filesRoot);
+
+        expect(items.map(item => item.label)).toEqual(['solo2.0.sds', 'solo3', 'solo10.0.sds', 'xxx', 'yyy']);
+        const [, metadataOnly, , xxx, yyy] = items;
+        expect(await provider.getChildren(metadataOnly)).toEqual([]);
+        expect((await provider.getChildren(xxx)).map(item => item.label)).toEqual([
+            'xxx.1.sds', 'xxx.2.sds', 'xxx.10.sds', 'xxx.walk.2.p.sds', 'xxx.walk.10.p.sds',
+        ]);
+        expect((await provider.getChildren(yyy)).map(item => item.label)).toEqual(['yyy.1.sds', 'yyy.2.sds']);
+    });
+
+    it('scans workdir-only configs with a stream group and a standalone SDS file', async () => {
         vi.mocked(fs.readdirSync).mockImplementation((dirPath: fs.PathLike) => {
             const normalized = String(dirPath).replace(/\\/g, '/');
             if (normalized === 'c:/work') {
