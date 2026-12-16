@@ -143,6 +143,33 @@ describe('SDS-Toolbox assets', () => {
         } });
     });
 
+    it('selects the newest successful scheduled run with a matching non-expired artifact', async () => {
+        const listWorkflowRuns = vi.fn().mockResolvedValue({ data: { workflow_runs: [
+            { id: 2, event: 'schedule', conclusion: 'success', created_at: '2026-01-02', run_number: 2 },
+            { id: 4, event: 'pull_request', conclusion: 'success', created_at: '2026-01-04', run_number: 4 },
+            { id: 1, event: 'schedule', conclusion: 'success', created_at: '2026-01-01', run_number: 1 },
+            { id: 3, event: 'schedule', conclusion: 'success', created_at: '2026-01-03', run_number: 3 },
+            { id: 5, event: 'schedule', conclusion: 'failure', created_at: '2026-01-05', run_number: 5 },
+        ] } });
+        const listWorkflowRunArtifacts = vi.fn().mockImplementation(async ({ run_id }) => ({ data: { artifacts: [
+            { id: run_id, name: 'sds-toolbox-windows-amd64-3.2.0.zip', expired: run_id === 3 },
+        ] } }));
+        class FixtureWorkflowAsset extends ToolboxWorkflowAsset {
+            protected override async getOctokit(): ReturnType<GitHubWorkflowAsset['getOctokit']> {
+                return { rest: { actions: { listWorkflowRuns, listWorkflowRunArtifacts } } } as unknown as
+                    Awaited<ReturnType<GitHubWorkflowAsset['getOctokit']>>;
+            }
+        }
+        const asset = new FixtureWorkflowAsset('owner', 'repo', 'build.yml', toolboxNightlyPattern('win32-x64'));
+        expect(await asset.version).toBe('build.yml@2');
+        expect(listWorkflowRunArtifacts.mock.calls.map(([params]) => params.run_id)).toEqual([3, 2]);
+        listWorkflowRuns.mockResolvedValueOnce({ data: { workflow_runs: [
+            { id: 4, event: 'pull_request', conclusion: 'success', created_at: '2026-01-04', run_number: 4 },
+        ] } });
+        const noScheduledRun = new FixtureWorkflowAsset('owner', 'repo', 'build.yml', toolboxNightlyPattern('win32-x64'));
+        await expect(noScheduledRun.version).rejects.toThrow('successful scheduled runs');
+    });
+
     it('rejects incomplete archives and cleans extraction directories on failure', async () => {
         const { archive, directory } = await fixture('linux-x64', 'v3.2.0', true);
         const mkdtemp = vi.spyOn(fs, 'mkdtemp');
