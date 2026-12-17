@@ -78,7 +78,8 @@ function createHarness() {
         setConfigFile: vi.fn(),
     };
     const explorerTreeView = {
-        title: 'Files',
+        title: 'SDS Data view',
+        description: undefined as string | undefined,
     };
     const lifecycle = setupSdsioConfigLifecycle(
         context as never,
@@ -132,7 +133,8 @@ describe('setupSdsioConfigLifecycle', () => {
         expect(lifecycle.resolveConfigPathFromSettings()).toBe(configPath);
         expect(configManager.setConfigFile).toHaveBeenCalledWith(configPath);
         expect(vscode.commands.executeCommand).toHaveBeenCalledWith('setContext', 'arm-sds.sdsio.hasConfig', true);
-        expect(explorerTreeView.title).toBe('target');
+        expect(explorerTreeView.title).toBe('SDS Data view');
+        expect(explorerTreeView.description).toBe('target');
         expect(context.subscriptions).toHaveLength(1);
         expect(vscode.workspace.onDidChangeConfiguration).toHaveBeenCalledTimes(1);
     });
@@ -151,7 +153,8 @@ describe('setupSdsioConfigLifecycle', () => {
         await lifecycle.setActiveConfig(configPath, true);
 
         expect(configManager.setConfigFile).toHaveBeenCalledWith(configPath);
-        expect(explorerTreeView.title).toBe('target');
+        expect(explorerTreeView.title).toBe('SDS Data view');
+        expect(explorerTreeView.description).toBe('target');
         expect(vscodeMockState.updateMock).toHaveBeenCalledWith(
             'configFile',
             ['configs', 'target.sdsio.yml'].join('/'),
@@ -161,7 +164,7 @@ describe('setupSdsioConfigLifecycle', () => {
         await lifecycle.setActiveConfig(undefined, true);
 
         expect(configManager.setConfigFile).toHaveBeenLastCalledWith(undefined);
-        expect(explorerTreeView.title).toBe('Files');
+        expect(explorerTreeView.description).toBeUndefined();
         expect(vscodeMockState.updateMock).toHaveBeenLastCalledWith(
             'configFile',
             '',
@@ -239,7 +242,7 @@ describe('setupSdsioConfigLifecycle', () => {
 
         expect(reloaded.lifecycle.resolveConfigPathFromSettings()).toBe(configPath);
         expect(reloaded.configManager.setConfigFile).toHaveBeenLastCalledWith(configPath);
-        expect(reloaded.explorerTreeView.title).toBe('external');
+        expect(reloaded.explorerTreeView.description).toBe('external');
 
         fs.unlinkSync(configPath);
         const missing = createHarness();
@@ -247,7 +250,7 @@ describe('setupSdsioConfigLifecycle', () => {
 
         expect(missing.lifecycle.resolveConfigPathFromSettings()).toBeUndefined();
         expect(missing.configManager.setConfigFile).toHaveBeenLastCalledWith(undefined);
-        expect(missing.explorerTreeView.title).toBe('Files');
+        expect(missing.explorerTreeView.description).toBeUndefined();
     });
 
     it('resolves multi-root folder-prefixed settings and returns undefined for missing files', async () => {
@@ -327,7 +330,7 @@ describe('setupSdsioConfigLifecycle', () => {
         await lifecycle.setActiveConfig(missingPath, false);
 
         expect(configManager.setConfigFile).toHaveBeenCalledWith(undefined);
-        expect(explorerTreeView.title).toBe('Files');
+        expect(explorerTreeView.description).toBeUndefined();
         expect(vscodeMockState.updateMock).not.toHaveBeenCalled();
     });
 });

@@ -1,13 +1,13 @@
 <!-- markdownlint-configure-file {"MD024": {"siblings_only": true}} -->
 
-# SDS View Specification
+# SDS Data view specification
 
 <!-- markdownlint-disable MD013 -->
 <!-- markdownlint-disable MD060 -->
 
 ## Scope
 
-This document preserves the SDS view design and diagnostic guidance. It describes the target experience, including proposed features. For the controls shipped by the shared viewer, see the [SDS Viewer profile](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile), [toolbar](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#toolbar) and [graph types](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types).
+This document preserves the SDS Data view design and diagnostic guidance. It describes the target experience, including proposed features. For the controls shipped by the shared viewer, see the [SDS Viewer profile](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile), [toolbar](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#toolbar) and [graph types](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types).
 
 **Current extension behavior.** Arm SDS opens matching streams on one timeline. Presentation choices last for the session. Tag-file actions and persistent SDSIO selections remain [deferred](TODO.md#deferred-scope-and-unresolved-upstream-policies). The [local backend contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) governs read-only operation.
 
@@ -45,7 +45,7 @@ The [reference host](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/1
 
 ## Overall screen layout
 
-SDS View is an editor containing a toolbar, a shared time ruler, and stream panels. When an applicable `*.sds-tag.yml` file is present, one data tag lane is shown below the time ruler. The time ruler, optional tag lane, and stream viewer areas use the same horizontal time scale and are a synchronized viewing space. A shared time cursor extends through the tag lane, when present, and all stream viewers.
+Opening a recording from the SDS Data view launches the System Analyzer editor with a toolbar, a shared time ruler, and stream panels. When an applicable `*.sds-tag.yml` file is present, one data tag lane is shown below the time ruler. The time ruler, optional tag lane, and stream viewer areas use the same horizontal time scale and are a synchronized viewing space. A shared time cursor extends through the tag lane, when present, and all stream viewers.
 
 The workspace scrolls vertically when the selected stream panels do not fit. Horizontal navigation changes the visible time range for all time-based lanes and stream viewer areas together.
 

@@ -1,4 +1,4 @@
-# SDS Viewer Integration Status
+# SDS Data view integration status
 
 See the [specification map](OVERVIEW.md#which-specification-to-use) for the shared viewer and protocol, and [package provenance](../system-analyzer-provenance.json) for the installed release.
 
@@ -8,7 +8,7 @@ See the [specification map](OVERVIEW.md#which-specification-to-use) for the shar
 
 | Topic | Implementation and evidence |
 | --- | --- |
-| POC cutover | All numeric/media sidebar items open System Analyzer. File-menu and Quick Open commands use the same path; former viewer command IDs forward for compatibility. Deprecated panel implementations, webview messaging, React/Ant Design UI, settings and bundles are removed. Activation/file/explorer regression tests cover every route and retained services. |
+| POC cutover | All numeric and media recordings in the SDS Data view open System Analyzer. File-menu and Quick Open commands use the same path; former viewer command IDs forward for compatibility. Deprecated panel implementations, webview messaging, React/Ant Design UI, settings and bundles are removed. Activation/file/explorer regression tests cover every route and retained services. |
 | Recording sets | Opening a channel discovers same-directory members with the same complete label, including ordinary recordings and files recorded during playback. The shared catalogue presents a channel group per member. Fit, navigation, per-stream inspection, live updates and offline capture use that set. |
 | U1 playback and live lifecycle | The backend supplies original PCM, clipped playback, gaps, seeking, live catalogue changes and source retirement. The shared UI uses the interval selected when playback starts. |
 | U2 presentation/action ownership | The shared UI renders signal lanes, audio and filmstrips. Desktop file actions go through the host. Production requirements for inline focus, native-action gating and in-panel video remain open. |
@@ -39,7 +39,7 @@ The [SDS reader contract](SDS_BACKEND_SPECIFICATION.md#sds-bytes-time-and-source
 
 ## Deferred scope and unresolved upstream policies
 
-The upstream tag schema is defined. Its local adoption, global class reconciliation, cross-stream diagnostic policies and tag-file creation remain deferred in the [backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). Tag actions are unavailable. The [SDS view design](SDS_VIEW_SPECIFICATION.md) describes the proposed layout and diagnostics. See [viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) for the read-only policy.
+The upstream tag schema is defined. Its local adoption, global class reconciliation, cross-stream diagnostic policies and tag-file creation remain deferred in the [backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). Tag actions are unavailable. The [SDS Data view design](SDS_VIEW_SPECIFICATION.md) describes the proposed layout and diagnostics. See [viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) for the read-only policy.
 
 Cross-device drift, dense-slice loss reporting, colliding tag labels and additional XY annotations/Line modes remain upstream decisions. No unsupported protocol behavior is invented for them.
 
@@ -49,7 +49,7 @@ Run these checks on installed or exported artifacts in addition to the [backend 
 
 | Area | Pass criteria |
 | --- | --- |
-| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check sidebar and file commands, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
+| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check commands in the SDS Data view and file menus, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
 | Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
 | Independent hosts | Mount two instances in the [standalone example](../../examples/system-analyzer/README.md). Resize and navigate independently. Reassign or close one during a request on the other. Verify authorization, uninterrupted requests and cleanup after the last owner closes. |
 | Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |

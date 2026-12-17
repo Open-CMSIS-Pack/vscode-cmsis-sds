@@ -198,9 +198,9 @@
             "arm-sds-explorer": [
                 {
                     "id": "sdsExplorer",
-                    "name": "Files",
+                    "name": "SDS Data view",
                     "icon": "media/icons/sds-icon.svg",
-                    "contextualTitle": "SDS View"
+                    "contextualTitle": "SDS Data view"
                 }
             ]
         },

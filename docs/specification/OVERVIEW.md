@@ -4,7 +4,7 @@
 
 ### Arm SDS extension
 
-- [SDS view design](SDS_VIEW_SPECIFICATION.md) · [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration)
+- [SDS Data view design](SDS_VIEW_SPECIFICATION.md) · [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration)
 - [Backend contract](SDS_BACKEND_SPECIFICATION.md) · [Recording sets and metadata](SDS_BACKEND_SPECIFICATION.md#recording-sets-and-metadata) · [Portable reports](SDS_BACKEND_SPECIFICATION.md#portable-reports) · [Evidence and privacy](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use)
 - [Integration status](TODO.md) · [Compatibility gaps](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications) · [Backend checks](SDS_BACKEND_SPECIFICATION.md#acceptance) · [Packaged integration checks](TODO.md#packaged-integration-checks)
 

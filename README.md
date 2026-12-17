@@ -87,7 +87,7 @@ The SDSIO-Server records and plays SDS data through a physical target connection
 and TCP/IP socket interfaces; RTT connections use a local socket exposed by the debug adapter. FVP simulation does not
 use the SDSIO-Server, but connects through the VSI3 interface using the same [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
 
-1. Open the **SDS** view and select **Open SDS Configuration** to load an existing [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). Use
+1. Open the **SDS Data view** and select **Open SDS Configuration** to load an existing [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). Use
    **New SDS Configuration** only when starting a new configuration.
 2. Select **Connect SDSIO Monitor**. Arm SDS starts the server with the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) and connects the monitor to it.
 3. Use **Record**, **Play**, **Stop**, and the user flags to interact with the target.
@@ -118,16 +118,16 @@ sdsio:
 | `workdir` | Directory containing recorded `.sds` files, relative to the [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
 | `metadir` | Directory containing `*.sds.yml` metadata, relative to the [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
 | `play` | Defines files and test cases available for playback. |
-| `flag-info` | Labels for the eight application flags shown in the SDS View. |
+| `flag-info` | Labels for the eight application flags shown in the SDS Data view. |
 
 ## User interface
 
-Open the **SDS** view from the VS Code Activity Bar. It combines the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml), target connection controls,
+Select the **Arm SDS** icon in the VS Code Activity Bar to access the **SDS Data view**. It combines the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml), target connection controls,
 user flags, stream groups, metadata, and SDS recordings.
 
-![SDS View with an active configuration](media/screenshots/sds-view-open-configuration.png)
+![SDS Data view with an active configuration](media/screenshots/sds-view-open-configuration.png)
 
-1. The **SDS View Toolbar** contains **Actions** for playback, recording, target connection, configuration-file
+1. The **SDS Data view toolbar** contains **Actions** for playback, recording, target connection, configuration-file
    access, and other commands.
 2. **Tree View item inline actions** provide frequently used commands for a specific SDS stream or file, such as
    editing its metadata or opening it in System Analyzer.
@@ -140,7 +140,7 @@ The View Actions and item menus provide commands for target control, configurati
 also open the VS Code [Command Palette](https://code.visualstudio.com/docs/getstarted/userinterface#_command-palette)
 and type **SDS** to find commands that apply without a selected Tree View item.
 
-![SDS View actions and More Actions menu](media/screenshots/toolbar.png)
+![SDS Data view actions and More Actions menu](media/screenshots/toolbar.png)
 
 | Command | What it does |
 | --- | --- |
@@ -153,14 +153,14 @@ and type **SDS** to find commands that apply without a selected Tree View item.
 | Create Configuration | Create an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) from the default template, make it active, and open it in the editor. |
 | Open SDS Configuration | Select an [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml) with a file picker. If it is outside the workspace, open its folder as the workspace. |
 | Close Configuration | Close the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
-| Refresh | Refresh the SDS View. |
+| Refresh | Refresh the SDS Data view. |
 | Open SDS in System Analyzer | Open numeric, audio, image, or video data in the shared System Analyzer; prompt for a file when none is selected. |
 | Open System Analyzer | Select an SDS file for System Analyzer. View all matching channels on a shared timeline. The Export menu offers interactive HTML, CSV and TSV files. |
 | Check Data File | Run the extension's bundled SDS Check on the selected SDS file. Results appear in a task terminal. |
 | Export SDS to CSV | Decode the selected SDS file using its metadata and save the data as CSV. |
 | Create / Edit Metadata (YAML) | Create a metadata template when needed and open the stream's metadata file in the editor. |
 | Open Metadata Information | Open the existing metadata file associated with an SDS stream group. |
-| Delete SDS File | Confirm and permanently delete the selected SDS file, then refresh the SDS View. |
+| Delete SDS File | Confirm and permanently delete the selected SDS file, then refresh the SDS Data view. |
 | Quick Open SDS File | Find SDS files in the workspace, select one with Quick Pick, and open it in System Analyzer. |
 | Initialize SDS Workspace | Open or create a workspace and ensure that it contains an `sds_recordings` directory. |
 | Show Diagnostics | Show the **Arm SDS** output channel. |
@@ -173,7 +173,7 @@ use the recording directory. CSV export requires an existing metadata file.
 
 ### View SDS data
 
-Click any `.sds` recording in the SDS sidebar to open System Analyzer. Numeric, audio, image and video recordings use the same shared UI. The POC replaces the deprecated data/media viewers; existing **Open SDS Viewer** and **Open Media Viewer** command IDs forward to System Analyzer.
+Click any `.sds` recording in the SDS Data view to open System Analyzer. Numeric, audio, image and video recordings use the same shared UI. The POC replaces the deprecated data/media viewers; existing **Open SDS Data viewer** and **Open Media Viewer** command IDs forward to System Analyzer.
 
 The associated metadata defines decoding, units and sample timing. With no metadata, the viewer displays each block's payload size. Invalid configured metadata produces an explicit diagnostic. Inspect blocks and repeated records, navigate or zoom the timeline, and view waveforms or filmstrips in the panel. Viewing and playback do not modify recordings or configuration files. Opening any channel loads the other streams from the same recording into one timeline. For example, opening either `accel.0.sds` or `audio.0.p.sds` shows both channel groups. Channels must share a directory and the complete recording label, which may be numeric or named. Selecting another channel in the same set focuses the open panel. Each group has its own metadata and can be shown or hidden independently.
 
@@ -202,7 +202,7 @@ apply the required application state before replaying a stream. See
 [User flags in the SDSIO documentation](https://arm-software.github.io/SDS-Framework/main/utilities.html#flag-info)
 for the related `flag-info:`, `setflags:`, and `clearflags:` properties.
 
-You can rename a flag in the SDS View; the label is saved in the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
+You can rename a flag in the SDS Data view; the label is saved in the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
 
 ![Renaming an SDS flag](media/screenshots/sdsio-flags-rename.png)
 
@@ -252,7 +252,7 @@ problems persist, allow the SDSIO-Server through the local firewall or choose an
 ### Recordings or metadata do not appear
 
 - Check that `workdir` and `metadir` are valid paths relative to the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml).
-- Refresh the SDS View after files are created outside VS Code.
+- Refresh the SDS Data view after files are created outside VS Code.
 - Check that metadata uses the stream-group base name and ends in `.sds.yml` or `.sds.yaml`.
 
 ### A viewer cannot decode a file
