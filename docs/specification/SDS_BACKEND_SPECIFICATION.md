@@ -10,9 +10,17 @@ Run `npm run setup` to verify the public release ZIP and its npm tarball before 
 | --- | --- |
 | Extension host | Resolve the selected files and configuration. Allocate a binding before mounting the UI. Handle authorized file dialogs, exports and source diagnostics. All SDS opening commands use the shared panel. Viewing, playback and restoration leave the recording, metadata and project files unchanged. |
 | Controller and worker | `openView({groupIds?,signalIds?})` returns `{url,sourceId,token}`. Listen on an OS-assigned loopback port. Authenticate the token and enforce its assignment on every query, including derived inputs. Each binding owns its session, requests and playback clock. Reassignment cancels its previous work. Reconnect creates a fresh session. Closing a view revokes its token. Dispose the source and worker after the last owner releases them. |
-| Supplied UI | Mount with the authorized endpoint, source ID, token, SDS profile, `hostEvents:true` and `readOnly:true`. The UI owns the tree, timeline, marker and visibility. Persist only the bootstrap descriptor (version, source path, optional config path and live flag). On restore, rediscover the set and issue a fresh binding. |
+| SDS adapter | Use the extension's readers and metadata services for discovery, decoding, validation and time mapping. Keep VS Code APIs out of the worker and adapter. |
+| Report service | Convert SDS data to a portable snapshot, validate export options and publish the completed file. The browser runtime handles presentation and offline requests. |
+| Supplied UI | Mount with the authorized endpoint, source ID, token, SDS profile, `hostEvents:true` and `readOnly:true`. The UI owns the tree, timeline, marker and visibility. The host persists only the bootstrap descriptor (version, source path, optional config path and live flag). On restore, the host rediscovers the set and issues a fresh binding. |
 
-Use the authenticated WebSocket for control, UI events and data. For a remote extension host, resolve the HTTP equivalent with `vscode.env.asExternalUri` and mount the resulting WS/WSS endpoint. Restrict the webview's content security policy to the packaged resources and resolved endpoint. Keep credentials out of persisted state and diagnostics. Worker startup has a 10-second deadline. A ready worker has two seconds to acknowledge shutdown before termination. [Controller interface][controller]
+Use the authenticated WebSocket for control, UI events and data. For a remote extension host, resolve the HTTP equivalent with `vscode.env.asExternalUri` and mount the resulting WS/WSS endpoint. Restrict the webview's content security policy to the packaged resources and resolved endpoint. Preserve origin checks and authentication when forwarding connections. Never expose an unauthenticated public listener. Keep credentials out of persisted state and diagnostics. Worker startup has a 10-second deadline. A ready worker has two seconds to acknowledge shutdown before termination. [Controller interface][controller]
+
+### Runtime packaging
+
+Resolve shared events through `cmsis-timeline-ui/ui-events`. Build the controller, worker, dynamically loaded SDS adapter and [local report runtime](../../src/backend/report-runtime/) with the extension. The UI tarball supplies the viewer assets. The extension must ship the report writer, `report-browser.js` and `offline-worker.js` separately. Preserve their runtime paths and include renderer dependencies, codecs, styles, icons, fonts, licenses and notices. Reject missing or stale assets [before packaging](../../scripts/verify-analyzer-package.ts).
+
+Record the [runtime revisions and hashes](../../src/backend/report-runtime/provenance.json) alongside the UI pin. Acquire dependencies at build time. Installed viewing and report generation must work without npm, GitHub credentials, network access or an upstream checkout. Surface startup and export failures. On cancellation or shutdown, release pending work, sockets, watches, timers and temporary files.
 
 ## Recording sets and metadata
 
@@ -67,6 +75,20 @@ For HTML, the owning host requests `exportCapture({})` over the full opened set,
 
 The report API `createReport({recording,output,narrative?,streamIds?,sourceReferences?,signal?,state?,source?})` writes an absolute `.html` destination atomically. Embed the capture, unchanged viewer assets, custom views and offline worker. Only trusted host calls to `registerViewModule(id,javascript)` register custom code. Each panel snapshots the registrations for its lifetime. Initialize the offline worker with `{type:"init",capture,signalIds?}` before registration. Use the same IDs, times, encoding and error semantics. Restore visibility, enabled views, interval, marker and layers. CSV/TSV exports select signals and inclusive time bounds. [Capture schema and state][capture] · [Report service](../../src/backend/reportService.ts)
 
+### Offline execution and export safety
+
+Wait for indexing before export. A live capture freezes one consistent revision of the retained acquisition, including records outside the displayed interval. Preserve equal-time ordering, exact integers and the source data needed to recompute derived views. Report unreadable required streams as `readFailed`. A backend that can only return reduced samples must omit the export capability. Store all aligned inputs for comparison captures when supported. Never silently truncate a capture to meet [resource limits](#resource-limits).
+
+The exported HTML must work from `file:` as a standalone viewer or an interactive figure in a narrative report. Embed the capture, viewer, styles, fonts, scripts and worker, including modules needed to re-enable hidden views. The [browser launcher](../../src/backend/report-runtime/examples/integrations/viewer-report/browser.js) must use a local worker transport. The [offline worker](../../src/backend/report-runtime/examples/integrations/viewer-report/offline-worker.js) serves the snapshot without a server, extension, adjacent files or original recordings.
+
+Block network connections in the exported document's content security policy. Allow only the embedded scripts, styles and required data or blob resources. Escape labels, narrative and source excerpts, and encode embedded JSON so that input cannot terminate a script element. Exclude binding tokens from reports and logs. Require explicit approval for executable custom modules. Never load scripts from a recording or its configuration. A failed or cancelled write must leave no partial report at the destination.
+
+### Evidence and optional model use
+
+The [extension API](../../src/extension.ts) accepts a narrative and source excerpts through `createReport`. Follow the [upstream report format][report-format] for measurement IDs (`E1`, `E2`, …) and source IDs (`S1`, `S2`, …). Validate citations against the embedded evidence. Link extrema to their exact observation times and source citations to the supplied file, positive one-based line and excerpt. Distinguish observations from generated interpretation. Never invent citations.
+
+Local reports must work without a language model, including when the user declines model access. If a host offers assisted analysis, the host handles model selection and requests. Require explicit user selection and approval, respect workspace policy and never automatically send recordings, source excerpts or other private data to an external service.
+
 ## Resource limits
 
 | Boundary | Current limits and failure behavior |
@@ -97,8 +119,9 @@ The following differences affect what a client can request or how it must interp
 - Open either member of a mixed plain/playback set. Verify identical IDs, every group, separate metadata, group-specific reads and union Fit/navigation. Exclude other labels/directories. Include an empty member, one with missing metadata and a failing member. Reopen, restore and verify input bytes.
 - Use the [minimal XY exchange][minimal] and [binary fixture][two-trace]. Delay a trace, request a scope alone, cancel mid-read, replace a catalogue and reassign one of two bindings. Verify identities, revisions, empty successes and target errors independently. Exercise event acknowledgements while ordinary calls and binary replies progress.
 - With 1000 Hz ticks, use the [two-block SDS fixture][fixture] (ticks 10 and 14, values 3 and 9). Under the local clock expect 0.010 s and 0.014 s. At 0.013 s expect value 3 and inspected tick 10. Test gaps, tied times, original PCM/silence, empty blocks, replacement and partial-tail finalization separately.
-- Export while zoomed with a channel hidden. Remove the sources, reopen the HTML offline, enable the hidden channel and compare inspection, media and derived results at the same time. Run the newer InfoLane, vector tuple and nondefault-handle cases as compatibility checks. [Extension verification and remaining release checks](TODO.md)
+- Export while zoomed with a channel hidden. Remove the sources, reopen the HTML offline, enable the hidden channel and compare inspection, media and derived results at the same time. Run the newer InfoLane, vector tuple and nondefault-handle cases as compatibility checks. [Packaged integration checks](TODO.md#packaged-integration-checks)
 
+[report-format]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#html-report-integration
 [system]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md
 [interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
 [example]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md

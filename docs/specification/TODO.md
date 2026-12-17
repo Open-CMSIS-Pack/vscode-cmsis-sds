@@ -2,7 +2,7 @@
 
 See the [specification map](OVERVIEW.md#which-specification-to-use) for the shared viewer and protocol, and [package provenance](../system-analyzer-provenance.json) for the installed release.
 
-[SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) remains authoritative for local file, timing, read-only and lifecycle policy. [OVERVIEW.md](OVERVIEW.md) defines the broader embedding/report scope. This status distinguishes implemented POC functionality from external release checks, known specification differences and deferred tag work.
+[SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) remains authoritative for local file, timing, read-only and lifecycle policy. This status distinguishes implemented POC functionality from external release checks, known specification differences and deferred tag work.
 
 ## Implemented topics
 
@@ -43,9 +43,25 @@ The upstream tag schema is defined. Its local adoption, global class reconciliat
 
 Cross-device drift, dense-slice loss reporting, colliding tag labels and additional XY annotations/Line modes remain upstream decisions. No unsupported protocol behavior is invented for them.
 
+## Packaged integration checks
+
+Run these checks on installed or exported artifacts in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks). These are acceptance criteria. Record results separately for each tested build.
+
+| Area | Pass criteria |
+| --- | --- |
+| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check sidebar and file commands, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
+| Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
+| Independent hosts | Mount two instances in the [standalone example](../../examples/system-analyzer/README.md). Resize and navigate independently. Reassign or close one during a request on the other. Verify authorization, uninterrupted requests and cleanup after the last owner closes. |
+| Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |
+| Offline parity | Compare connected and offline extents, exact cursor and inspection values, navigation, gaps, audio and video for the same observations. Restore hidden views and layers, then check custom rendering and derived calculations. |
+| Evidence and privacy | Generate reports through the UI and `createReport`. Follow measurement links to the correct observations and source links to the supplied excerpts. Where model integration exists, test opt-in, refusal and unavailable models against the [privacy requirements](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use). |
+| Failure handling | Exercise malformed captures, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
+
+For each run, record the extension and UI revisions, platform, browser and version, fixture, exact commands, results and skipped checks. Include upstream `npm test` results when validating reused components. A successful build alone does not establish offline or installed behavior.
+
 ## Validation
 
-The original POC passed 516 unit tests and 72 Playwright tests. These results predate the current UI pin. Browser checks covered mixed ordinary and playback siblings, group queries and offline reopening after removing source files. For the current release, follow [the development and test instructions](../../CONTRIBUTING.md) and [integration acceptance](OVERVIEW.md#8-integration-acceptance).
+The original POC passed 516 unit tests and 72 Playwright tests. These results predate the current UI pin. Browser checks covered mixed ordinary and playback siblings, group queries and offline reopening after removing source files. For the current release, follow [the development and test instructions](../../CONTRIBUTING.md) and [backend acceptance checks](SDS_BACKEND_SPECIFICATION.md#acceptance).
 
 `npx tsx scripts/benchmark-system-analyzer.ts` measured a 4 MiB/128-block live fixture with 2,096,640 observations, 20 refresh/request cycles, a 0.1-second viewport and 1,024 CSS pixels: open 13.55 ms, median viewport 1.70 ms, maximum 6.23 ms, maximum adapter JSON 4,268 bytes, peak RSS 101,842,944 bytes (growth 26,013,696), peak heap 12,221,368 bytes (growth 3,325,568). These measurements describe this fixture/environment and do not establish production performance thresholds.
 

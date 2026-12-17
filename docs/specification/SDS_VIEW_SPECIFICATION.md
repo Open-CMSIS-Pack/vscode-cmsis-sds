@@ -11,6 +11,14 @@ This document preserves the SDS view design and diagnostic guidance. It describe
 
 **Current extension behavior.** Arm SDS opens matching streams on one timeline. Presentation choices last for the session. Tag-file actions and persistent SDSIO selections remain [deferred](TODO.md#deferred-scope-and-unresolved-upstream-policies). The [local backend contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) governs read-only operation.
 
+## Viewer ownership and embedding
+
+Use the shared viewer for every SDS opening command. The extension handles file selection, [authorized bindings](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding), diagnostics and native file actions. The viewer owns layout, media controls, interaction and presentation state. Keep media in the shared panel and keep each window's presentation independent.
+
+The [standalone host](../../examples/system-analyzer/README.md) must support multiple independently bound viewers outside VS Code. Each instance must resize, interact and dispose independently. The viewer must work without extension commands, workspace state, SDS file paths or Node APIs. On disposal, release listeners, observers, renderers, audio resources and the binding.
+
+Hosts that provide custom views must bundle imports and precompile transformations before calling `registerViewModule`. Preserve the input signal order and follow the [custom view API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#custom-view-api). Apply the [export safety rules](SDS_BACKEND_SPECIFICATION.md#offline-execution-and-export-safety) to every registered module.
+
 ## Terminology
 
 Term                    | Meaning
