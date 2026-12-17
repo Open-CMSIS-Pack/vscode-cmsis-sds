@@ -39,7 +39,7 @@ The [SDS reader contract](SDS_BACKEND_SPECIFICATION.md#sds-bytes-time-and-source
 
 ## Deferred scope and unresolved upstream policies
 
-The upstream tag schema is defined. Its local adoption, global class reconciliation, cross-stream diagnostic policies and tag-file creation remain deferred in the [backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). Tag actions are unavailable. The [SDS Data view design](SDS_VIEW_SPECIFICATION.md) describes the proposed layout and diagnostics. See [viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) for the read-only policy.
+The upstream tag schema is defined. Its local adoption, global class reconciliation, cross-stream diagnostic policies and tag-file creation remain deferred in the [backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). Tag actions are unavailable. The [SDS Data view design](SDS_VIEW_SPECIFICATION.md) describes how the extension opens recordings and reports diagnostics. See [viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) for the read-only policy.
 
 Cross-device drift, dense-slice loss reporting, colliding tag labels and additional XY annotations/Line modes remain upstream decisions. No unsupported protocol behavior is invented for them.
 

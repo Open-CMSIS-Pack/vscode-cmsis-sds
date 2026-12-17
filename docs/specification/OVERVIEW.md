@@ -6,10 +6,10 @@
 
 | Topic | Description |
 | --- | --- |
-| 📄 [SDS Data view design](SDS_VIEW_SPECIFICATION.md) | Describes the SDS Data view and how to inspect recordings in System Analyzer. |
-| 📄 [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Explains how viewer settings affect the display of recorded streams. |
+| 📄 [SDS Data view design](SDS_VIEW_SPECIFICATION.md) | Defines how VS Code hosts the Timeline UI control in a single editor. |
+| 📄 [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Explains which settings the viewer keeps and how VS Code restores panels. |
 | 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings and supplies data to the timeline. |
-| 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Explains how the timeline displays SDS recordings and represents time slots. |
+| 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Maps decoded SDS data to Timeline UI signals, time slots and inspection results. |
 
 ### SDS Framework
 
