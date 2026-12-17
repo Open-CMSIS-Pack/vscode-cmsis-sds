@@ -7,7 +7,7 @@
 
 ## Scope
 
-This document preserves the SDS Data view design and diagnostic guidance. It describes the target experience, including proposed features. For the controls shipped by the shared viewer, see the [SDS Viewer profile](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-viewer-profile), [toolbar](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#toolbar) and [graph types](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types).
+This document preserves the SDS Data view design and diagnostic guidance. It describes the target experience, including proposed features. For SDS layout and behavior, see the [SDS Viewer profile](SDS_TIMELINE_PROFILE.md#sds-viewer-profile). The shared viewer defines the [toolbar](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#toolbar) and [graph types](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#graph-types).
 
 **Current extension behavior.** Arm SDS opens matching streams on one timeline. Presentation choices last for the session. Tag-file actions and persistent SDSIO selections remain [deferred](TODO.md#deferred-scope-and-unresolved-upstream-policies). The [local backend contract](SDS_BACKEND_SPECIFICATION.md#host-distribution-and-binding) governs read-only operation.
 
@@ -37,13 +37,15 @@ Term                    | Meaning
 
 See [recording sets and metadata](SDS_BACKEND_SPECIFICATION.md#recording-sets-and-metadata) for sibling discovery, playback suffixes and metadata lookup. A stream without optional metadata can still show payload size. A missing explicitly configured metadata file produces a diagnostic.
 
-The design also allows stream and recording tag files. See the [reference tag schema](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-tag-files) and [tag controls](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#data-tags). The tag lane described below is a design requirement for future integration.
+The design also allows stream and recording tag files. See the [reference tag schema](SDS_TIMELINE_PROFILE.md#sds-tag-files) and [tag controls](SDS_TIMELINE_PROFILE.md#data-tags). The tag lane described below is a design requirement for future integration.
 
 ## Viewer configuration
 
-The [reference host](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#project-state-and-lifecycle) stores visibility choices in `sdsio.streams[]` using `display: hide` and `hide-values`. The Arm SDS extension keeps these choices in memory. Restoring a panel uses the [bootstrap descriptor](../../src/viewer/systemAnalyzerHtml.ts) to open a fresh session. Exported reports carry their own [presentation state](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#presentation-state).
+The [reference host](SDS_TIMELINE_PROFILE.md#project-state-and-lifecycle) stores visibility choices in `sdsio.streams[]` using `display: hide` and `hide-values`. The Arm SDS extension keeps these choices in memory. Restoring a panel uses the [bootstrap descriptor](../../src/viewer/systemAnalyzerHtml.ts) to open a fresh session. Exported reports carry their own [presentation state](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#presentation-state).
 
 ## Overall screen layout
+
+Follow the [SDS time-slot display](SDS_TIMELINE_PROFILE.md#sds-time-slot-display) for the **Info** row, speech intervals and optional overlays. [Viewer checks](SDS_TIMELINE_PROFILE.md#viewer-checks)
 
 Opening a recording from the SDS Data view launches the System Analyzer editor with a toolbar, a shared time ruler, and stream panels. When an applicable `*.sds-tag.yml` file is present, one data tag lane is shown below the time ruler. The time ruler, optional tag lane, and stream viewer areas use the same horizontal time scale and are a synchronized viewing space. A shared time cursor extends through the tag lane, when present, and all stream viewers.
 

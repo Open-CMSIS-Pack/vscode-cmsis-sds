@@ -105,7 +105,7 @@ The following differences affect what a client can request or how it must interp
 | Area | Required behavior and current boundary |
 | --- | --- |
 | Reference host and decoder policies | The example splits playback variants, rebases recordings to nanoseconds, unwraps backward ticks, compresses sample spacing and interprets 32-bit PCM as signed integer. This extension deliberately merges variants and uses the seconds, validation and float32 policies above. Automatic clock alignment requires an explicit mapping. Project/sidecar writes and detached media windows belong to the example host. [Reference input and time rules][example-input] |
-| Time slots | The [SDS reader](../../src/backend/sdsSource.ts) advertises `blockTimeSlots:true` and declares an `Info` lane with range type `0x17` when blocks exist. The [set adapter](../../src/backend/sdsSetSource.ts) maps member signal IDs into the grouped catalogue. Check [slot geometry][slots] and [display controls](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#sds-time-slot-display) independently, including point slots and offline replay. |
+| Time slots | The [SDS reader](../../src/backend/sdsSource.ts) advertises `blockTimeSlots:true` and declares an `Info` lane with range type `0x17` when blocks exist. The [set adapter](../../src/backend/sdsSetSource.ts) maps member signal IDs into the grouped catalogue. Check [slot geometry][slots] and [display controls](SDS_TIMELINE_PROFILE.md#sds-time-slot-display) independently, including point slots and offline replay. |
 | Observations and movement | The interface requires cursor lookup to find the latest observation anywhere at or before the query, including across gaps and after the last sample. Return the observation time and original SDS tick when available. Graph and media coverage still end at their boundaries. The local reader searches the selected block and can return `null` after an empty block or in an audio gap. It retains the raw tick on inspected/exported blocks, omits it on individual cursor/sample objects, and implements block navigation only. Signal `transition` is optional. [Cursor and transition contract][rpc] |
 | Catalogue and analysis | An explicit project `vector-3d` declaration resolves three distinct scalar fields of one stream with matching units in X/Y/Z order. Validate it, publish `stream.vector3D.inputs`, preserve it in assignments/captures containing the tuple and enforce its order on requests. The POC supports calculated vector views but lacks this declaration and tuple validation. [SDS vector view][vector] |
 | Envelope and target validation | The POC accepts calls with a missing/wrong version, and desktop accepts array parameters. The offline worker checks all range scopes up front, so one unknown scope can fail a whole request. The interface requires valid call envelopes and independent errors for unknown targets within a valid viewport. [Control messages][control] · [Viewport protocol][viewport] |
@@ -137,12 +137,12 @@ The following differences affect what a client can request or how it must interp
 [xy]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#reduction-and-coordinates
 [ranges]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#common-timeline-range-packet
 [capture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state
-[example-input]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-block-layout-and-time-mapping
-[slots]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-time-slot-boxes
-[vector]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-vector-view
+[example-input]: SDS_TIMELINE_PROFILE.md#sds-block-layout-and-time-mapping
+[slots]: SDS_TIMELINE_PROFILE.md#sds-time-slot-boxes
+[vector]: SDS_TIMELINE_PROFILE.md#sds-vector-view
 [acceptance]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#interface-acceptance
-[example-adapter]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-recording-adapter
-[tags]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-tag-files
+[example-adapter]: SDS_TIMELINE_PROFILE.md#sds-recording-adapter
+[tags]: SDS_TIMELINE_PROFILE.md#sds-tag-files
 [comparison]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#recording-comparison
 [minimal]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#minimal-xy-backend-profile
-[fixture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/BackendExampleSpec.md#sds-bytes-to-pixels
+[fixture]: SDS_TIMELINE_PROFILE.md#sds-bytes-to-pixels
