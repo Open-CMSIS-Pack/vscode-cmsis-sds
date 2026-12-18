@@ -6,8 +6,8 @@
 
 | Topic | Description |
 | --- | --- |
-| 📄 [SDS Data view design](SDS_VIEW_SPECIFICATION.md) | Defines how VS Code hosts the Timeline UI control in a single editor. |
-| 📄 [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Explains which settings the viewer keeps and how VS Code restores panels. |
+| 📄 [SDS Data view design](SDS_VIEW_SPECIFICATION.md) | Defines the editor, timeline controls, diagnostics and export behavior. |
+| 📄 [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Defines which stream and value selections persist in the SDSIO configuration. |
 | 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings and supplies data to the timeline. |
 | 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Maps decoded SDS data to Timeline UI signals, time slots and inspection results. |
 

@@ -46,7 +46,8 @@ and [binary file format](https://github.com/ARM-software/SDS-Framework/blob/main
 | `*.sds.yml` | The backend reads the block layout, field types, timing, units and scaling. |
 | `*.sds` | The backend reads data blocks and decodes their payloads using the available metadata. |
 
-Viewing, playback and restoration leave all three file types unchanged.
+The backend reads these files without modifying them. The [Data view](SDS_VIEW_SPECIFICATION.md#viewer-configuration)
+defines when the host saves visibility selections or creates a tag file.
 Report missing explicit metadata, invalid definitions, malformed blocks and unsupported formats.
 Identify the affected stream and keep valid streams available.
 Include the file, byte offset, tick and corrective guidance when known.
@@ -125,7 +126,7 @@ Report exceeded limits clearly. Never silently truncate data or exports.
 
 - The local reader can miss earlier cursor values after empty blocks or in audio gaps.
 - The extension infers angular velocity axes. Explicit project vector declarations are unsupported.
-- Tag editing, persistent project view settings and cross-recording comparisons are outside the current scope.
+- Cross-recording comparison is outside the current scope. See [Data view gaps](TODO.md#sds-data-view-gaps) for pending viewer features.
 
 ## Acceptance
 

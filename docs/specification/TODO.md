@@ -2,7 +2,16 @@
 
 See the [specification map](OVERVIEW.md#which-specification-to-use) for the shared viewer and protocol, and [package provenance](../system-analyzer-provenance.json) for the installed release.
 
-[SDS_BACKEND_SPECIFICATION.md](SDS_BACKEND_SPECIFICATION.md) remains authoritative for local file, timing, read-only and lifecycle policy. This status distinguishes implemented POC functionality from external release checks, known specification differences and deferred tag work.
+The [SDS Data view specification](SDS_VIEW_SPECIFICATION.md) defines the required viewer behavior.
+The [backend specification](SDS_BACKEND_SPECIFICATION.md) defines file handling and timing.
+
+## SDS Data view gaps
+
+| Requirement | Current behavior and remaining work |
+| --- | --- |
+| [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Visibility changes last only for the session. Save and restore `display: hide` and `hide-values` for configured streams. Preserve unrelated settings and keep unconfigured streams available. |
+| [Data tag lane](SDS_VIEW_SPECIFICATION.md#data-tag-lane) | Tag files are not yet loaded or created. Support recording and stream tags, including empty files, and expose **Add Data Tag File**. |
+| [Diagnostic indication](SDS_VIEW_SPECIFICATION.md#diagnostic-indication) | The extension reports diagnostics in the Arm SDS output channel. Complete the in-view indicators, corrective guidance, cross-stream checks and tag class validation. |
 
 ## Implemented topics
 
@@ -39,7 +48,7 @@ The [SDS reader contract](SDS_BACKEND_SPECIFICATION.md#sds-bytes-time-and-source
 
 ## Deferred scope and unresolved upstream policies
 
-The upstream tag schema is defined. Its local adoption, global class reconciliation, cross-stream diagnostic policies and tag-file creation remain deferred in the [backend compatibility notes](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications). Tag actions are unavailable. The [SDS Data view design](SDS_VIEW_SPECIFICATION.md) describes how the extension opens recordings and reports diagnostics. See [viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) for the read-only policy.
+Track tag support and cross-stream diagnostics in [SDS Data view gaps](#sds-data-view-gaps).
 
 Cross-device drift, dense-slice loss reporting, colliding tag labels and additional XY annotations/Line modes remain upstream decisions. No unsupported protocol behavior is invented for them.
 
