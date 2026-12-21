@@ -1,5 +1,6 @@
 # SDS Data view specification
 
+<!-- markdownlint-configure-file {"MD024": {"siblings_only": true}} -->
 <!-- markdownlint-disable MD013 -->
 <!-- markdownlint-disable MD060 -->
 
@@ -357,5 +358,3 @@ The class label is descriptive and does not replace the numeric plot value.
   [layout and interactions](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md),
   [viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-and-viewer-api) and
   [backend interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md).
-
-See [integration status](TODO.md#sds-data-view-gaps) for differences in the current extension.

@@ -1,0 +1,92 @@
+# SDS Data view test specification
+
+Verify the [Data view](SDS_DATA_VIEW_SPECIFICATION.md), [backend](SDS_BACKEND_SPECIFICATION.md)
+and [timeline profile](SDS_TIMELINE_PROFILE.md) together. Run editor checks against an installed
+VSIX. Repeat applicable data and rendering checks in the exported HTML.
+
+## Reference datasets
+
+Use fresh copies for each test. Keep the original recordings and metadata for comparison.
+All times below are in seconds. Interval ends are exclusive.
+
+| ID | Dataset | Reference values |
+| --- | --- | --- |
+| D1 | Numeric | Create `probe.1.sds` with two blocks at ticks 10 and 14. Each contains one little-endian `uint16_t` value, 3 and 9 respectively. Set tick and sample rates to 1,000 Hz in `probe.sds.yml`. |
+| D2 | [Mixed recording set](../../test/e2e/system-analyzer-multistream.spec.ts) | Use the five `capture.42` files and the three unrelated files. The playback and plain accelerometer readings are 11/12 and 31/32. The gyroscope reads 21/22. The RAW8 pixel is 77. The untyped payload is five bytes. |
+| D3 | [Speech recording](../../test/speechFixture.ts) | The word alpha spans [2.125, 2.375). The word beta spans [2.500, 2.875). |
+| D4 | [Raw video](../../test/e2e/system-analyzer-baseline.spec.ts) | Four 2 × 1 RGB888 frames at 2 fps. Every pixel is RGB (250, 10, 20). |
+| D5 | Live and incomplete data | Start with D1. Append a block at tick 18 declaring two payload bytes. Write the low byte of value 12 first. Withhold the high byte until requested. |
+
+## Acceptance tests
+
+| ID | Action | Expected result |
+| --- | --- | --- |
+| A1 | Open D2 from the sidebar, file menu and Quick Open. Select different members. | One editor shows the same five streams. Exclude other labels and directories. Each stream has the values listed in D2. |
+| A2 | Inspect D1 at 0.013, then step forward and back. | The cursor reads 3 at tick 10. Next selects 9 at tick 14. Previous returns to tick 10. Each payload is two bytes. |
+| A3 | Open D2 without optional metadata for the untyped stream. Then explicitly configure a missing metadata file for one stream and reopen. | The untyped stream shows `data_size = 5`. The missing explicit file produces a diagnostic. Other streams remain usable. |
+| A4 | Open D5 in live mode. Pause after the first payload byte, then append the second. Repeat and end recording with the byte missing. | The first two blocks remain readable. Value 12 appears once at 0.018 only after completion. Finalizing the incomplete copy reports truncation. |
+| A5 | Play D3 and inspect D4 at 0.75 and 2.00. | Audio continues through the unlabelled pause. The second frame covers 0.75. No frame covers 2.00. |
+| A6 | Hide a configured stream and one value in D2. Close and reopen the editor. Restore both selections. | Only the matching `display` and `hide-values` settings change. Selections survive reopening. Restoring defaults removes the overrides. |
+| A7 | Open D1 without tags. Create an empty stream tag file. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The tag lane appears on creation. It shows the point and interval at the matching times. Existing files are preserved. |
+| A8 | Export the D2 gyroscope table to CSV and TSV. Hide that stream, zoom in and export HTML. Open only the HTML offline. | Both tables contain readings 21 and 22 in order. All five streams remain available offline. Revealing the gyroscope restores both values without network requests. |
+| A9 | Open two independent recordings. Change the configuration for one editor during a read. | The affected editor closes and prompts for reopening. The other session remains usable. Late results do not appear in the new session. |
+
+After each test, compare recording and metadata bytes with the originals. Exclude deliberate fixture
+edits. Run the [packaged integration checks](#packaged-integration-checks) for release builds.
+
+## Packaged integration checks
+
+Run these checks on installed or exported artifacts in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks).
+
+| Area | Pass criteria |
+| --- | --- |
+| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check commands in the SDS Data view and file menus, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
+| Remote extension host | Open a recording through a real remote host. Verify authenticated forwarding, content security policy enforcement and reconnect. |
+| Release toolbox | Install each supported platform package on its target OS. Check the release binaries and run the [toolbox smoke tests](../../CONTRIBUTING.md#bundled-sds-tools). |
+| Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
+| Independent hosts | Mount two instances in the [standalone example](../../examples/system-analyzer/README.md). Resize and navigate independently. Reassign or close one during a request on the other. Verify authorization, uninterrupted requests and cleanup after the last owner closes. |
+| Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |
+| Offline parity | Compare connected and offline extents, exact cursor and inspection values, navigation, gaps, audio and video for the same observations. Restore hidden views and layers, then check custom rendering and derived calculations. |
+| Evidence and privacy | Generate reports through the UI and `createReport`. Follow measurement links to the correct observations and source links to the supplied excerpts. Where model integration exists, test opt-in, refusal and unavailable models against the [privacy requirements](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use). |
+| Failure handling | Exercise malformed captures, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
+
+## Visual regression tests
+
+Use Chromium at 1024 × 768 CSS pixels, device scale factor 1 and 100% zoom.
+Keep the browser version, fonts and platform fixed. Capture light and dark themes separately.
+Pause playback and wait for fonts, data and rendering to settle.
+
+| ID | Capture | Check |
+| --- | --- | --- |
+| V1 | D2 after Fit, then after narrowing the editor to 768 pixels | The control fills the editor. Headings remain legible. The ruler, cursor and stream lanes stay aligned. No duplicate toolbar appears. |
+| V2 | D1 with A7 tags and the cursor at tick 10 | The point, interval start and selected block align. The interval ends at tick 14. |
+| V3 | D3 at 2.25 and 2.45, connected and offline | Alpha appears at the first time. Neither word covers the second. Word boundaries match D3 in both views. |
+| V4 | D4 paused at 0.75 | The preview preserves the 2:1 aspect ratio and red color. The selected frame matches the cursor. |
+
+Review the first capture against the expected result before approving it as a baseline.
+Compare subsequent captures with the same environment and state. Save the reference, actual image
+and difference image. Any unexplained difference fails review. Approve intentional changes explicitly.
+
+## Performance criteria
+
+Run `npx tsx scripts/benchmark-system-analyzer.ts` on the baseline and candidate builds on the same
+idle machine. Use the same Node.js version. Each run opens a 4 MiB live recording with 128 blocks
+and measures 20 requests for a 0.1-second interval at 1,024 pixels.
+
+| Check | Criterion |
+| --- | --- |
+| Completion | All 20 requests complete without errors or missing data. |
+| Shutdown | The [unresponsive worker test](../../test/e2e/system-analyzer.spec.ts) closes the connection and reports the timeout in under five seconds. |
+| Latency and memory | Compare five runs per build. Report the median of each run metric for open time, median and maximum request latency, peak RSS and heap growth. Record the maximum response size. |
+
+Flag any median metric more than 20% above the baseline for review. This threshold triggers investigation only.
+Repeat the comparison before attributing a regression to the change.
+
+## Test results
+
+Run `npm run test:unit` and `npm run test:e2e` using the [development setup](../../CONTRIBUTING.md).
+Record the build, Timeline UI revision, OS, hardware, VS Code and browser versions.
+For each test, record its ID, dataset, actual result and status. Attach failure evidence and benchmark output.
+
+Record the commands and any upstream test results. For blocked cases, give the reason and issue number.
+Report skipped tests separately. Only executed tests that meet their expected results pass.

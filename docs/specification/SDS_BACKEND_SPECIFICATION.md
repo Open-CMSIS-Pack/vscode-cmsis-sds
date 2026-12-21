@@ -1,12 +1,13 @@
 # SDS backend specification
 
-The backend reads SDS recordings and supplies time-aligned data to CMSIS Timeline UI.
+The backend supplies time-aligned data from one recording set to CMSIS Timeline UI.
+Cross-recording comparison is outside the scope of this specification.
 The [backend interface][interface] defines the communication contract.
 The [SDS timeline profile](SDS_TIMELINE_PROFILE.md) defines how recordings map to signals and time slots.
 
 ## Host, distribution and binding
 
-The [SDS Data view](SDS_VIEW_SPECIFICATION.md) opens a session for the selected recording set.
+The [SDS Data view](SDS_DATA_VIEW_SPECIFICATION.md) opens a session for the selected recording set.
 Each session has independent playback and selection state.
 A session may access only its assigned data. Closing it ends access and cancels pending requests.
 
@@ -46,7 +47,7 @@ and [binary file format](https://github.com/ARM-software/SDS-Framework/blob/main
 | `*.sds.yml` | The backend reads the block layout, field types, timing, units and scaling. |
 | `*.sds` | The backend reads data blocks and decodes their payloads using the available metadata. |
 
-The backend reads these files without modifying them. The [Data view](SDS_VIEW_SPECIFICATION.md#viewer-configuration)
+The backend reads these files without modifying them. The [Data view](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration)
 defines when the host saves visibility selections or creates a tag file.
 Report missing explicit metadata, invalid definitions, malformed blocks and unsupported formats.
 Identify the affected stream and keep valid streams available.
@@ -122,18 +123,10 @@ Require explicit approval for assisted analysis and follow workspace privacy rul
 
 Report exceeded limits clearly. Never silently truncate data or exports.
 
-## Compatibility with the supplied specifications
+## Verification
 
-- The local reader can miss earlier cursor values after empty blocks or in audio gaps.
-- The extension infers angular velocity axes. Explicit project vector declarations are unsupported.
-- Cross-recording comparison is outside the current scope. See [Data view gaps](TODO.md#sds-data-view-gaps) for pending viewer features.
-
-## Acceptance
-
-- Open different members of the same set. Verify identical streams, timing and metadata.
-- Check empty blocks, missing metadata, gaps, live updates and malformed inputs.
-- Confirm that viewing and playback leave source files unchanged.
-- Reopen an exported report offline. Compare inspection, media and analysis with the original session.
+The [test specification](TEST_SPECIFICATION.md) defines the acceptance
+tests, reference datasets and expected results for the SDS backend.
 
 [interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
 [capture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state

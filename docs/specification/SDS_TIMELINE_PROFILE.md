@@ -27,7 +27,7 @@ member and its local scope `1`. Clients treat IDs as opaque.
 Scalar and PCM signals provide scalar analysis samples. Images provide luma. Include the content
 sample rate or video frame rate when available. For scalar fields named X, Y and Z (case-insensitive)
 with matching `deg/s` or `rad/s` units, publish `stream.vector3D.inputs` in axis order and label it
-**3D angular velocity**. Explicit project declarations remain a [compatibility gap](SDS_BACKEND_SPECIFICATION.md#compatibility-with-the-supplied-specifications).
+**3D angular velocity**.
 
 ## Time slots
 
