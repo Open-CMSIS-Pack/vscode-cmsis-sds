@@ -61,6 +61,14 @@ const numericMetadata = `sds:
       type: uint8_t
 `;
 
+test('the webview identifies Timeline when the control fails to mount', async ({ page }) => {
+    await page.route('https://assets.invalid/**', route => route.abort());
+    const html = buildSystemAnalyzerHtml({ url: 'ws://127.0.0.1:1234/viewer', token: 'test', sourceId: 'test' },
+        'https://assets.invalid', 'https://assets.invalid');
+    await page.setContent(html);
+    await expect(page.getByRole('alert')).toHaveText('Could not start Timeline.');
+});
+
 test('static backend resolves metadata for labelled partial recordings in precedence order', async () => {
     const testInfo = test.info();
     const workdir = testInfo.outputPath('recordings');

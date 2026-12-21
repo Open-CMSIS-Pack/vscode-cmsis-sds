@@ -385,8 +385,14 @@ describe('activate integration wiring', () => {
             expect(createPreviewBackend).toHaveBeenCalledTimes(5);
             await open(path.join(root, 'standalone.sds')); await open(path.join(root, 'standalone.sds'));
             expect(createPreviewBackend).toHaveBeenCalledTimes(7);
-            previewBackend.openView.mockRejectedValueOnce(new Error('Startup failed'));
+            const editor = await import('vscode');
+            const { diag } = await import('../../src/diagnostics/sdsDiagnostics');
+            const reason = 'SDS backend startup timed out after 10000 ms.';
+            previewBackend.openView.mockRejectedValueOnce(new Error(reason));
             await open(path.join(root, 'accel.1.sds'));
+            const message = 'Could not open SDS Data View: ' + reason;
+            expect(editor.window.showErrorMessage).toHaveBeenCalledWith(message);
+            expect(diag().error).toHaveBeenCalledWith('Extension', message);
             await open(path.join(root, 'camera.1.p.sds'));
             expect(createPreviewBackend).toHaveBeenCalledTimes(9);
             await open(path.join(root, 'other.walk.sds'));
@@ -485,7 +491,7 @@ describe('activate integration wiring', () => {
                 expect(createPreviewBackend).not.toHaveBeenCalled();
                 expect(panel.dispose).toHaveBeenCalledOnce();
                 expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining(scenario === 'stale config'
-                    ? 'configuration for this view is no longer active' : 'Invalid System Analyzer source descriptor'));
+                    ? 'configuration for this view is no longer active' : 'Could not restore SDS Data View: Invalid saved recording details.'));
                 await extension.deactivate();
                 return;
             }
@@ -499,7 +505,7 @@ describe('activate integration wiring', () => {
                 expect(panel.webview.html).toContain('"token":"fresh-token"');
                 if (scenario === 'worker exited') {
                     previewBackend.onStopped.mock.calls[0][0](new Error('Worker exited unexpectedly'));
-                    expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Worker exited unexpectedly'));
+                    expect(editor.window.showErrorMessage).toHaveBeenCalledWith('SDS Data View backend stopped: Worker exited unexpectedly');
                     expect(panel.dispose).toHaveBeenCalledOnce();
                 } else if (settingsChanged) {
                     changeSettings();
@@ -520,7 +526,7 @@ describe('activate integration wiring', () => {
             expect(previewBackend.closeView).not.toHaveBeenCalled();
             if (settingsChanged) {
                 expect(panel.dispose).toHaveBeenCalledOnce();
-                expect(editor.window.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('Reopen the System Analyzer'));
+                expect(editor.window.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('Reopen the SDS Data View'));
             }
             if (configured) {
                 expect(configManagerMethods.onDidChangeConfig.mock.results[0].value?.dispose).toHaveBeenCalledOnce();
@@ -651,7 +657,7 @@ describe('activate integration wiring', () => {
                     expect(panel.webview.html).toBe('');
                     expect(panel.dispose).toHaveBeenCalledOnce();
                     if (endpoint === 'failed') {
-                        expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Could not forward'));
+                        expect(editor.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Could not open SDS Data View: Could not forward the backend endpoint.'));
                         expect(JSON.stringify(vi.mocked(editor.window.showErrorMessage).mock.calls)).not.toContain('access=secret');
                     }
                 } else {

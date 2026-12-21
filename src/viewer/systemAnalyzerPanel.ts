@@ -42,7 +42,7 @@ function isRestoreState(state: unknown): state is SystemAnalyzerRestoreState {
 
 function requireDesktop(): void {
     if (vscode.env.uiKind !== vscode.UIKind.Desktop) {
-        throw new Error('System Analyzer requires desktop VS Code.');
+        throw new Error('This feature requires desktop VS Code.');
     }
 }
 
@@ -116,7 +116,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
             try {
                 await backend.dispose();
             } catch (error) {
-                reportError('Could not shut down System Analyzer', error);
+                reportError('Could not shut down the SDS Data View backend', error);
             } finally {
                 active.delete(close);
                 disposed.dispose();
@@ -135,13 +135,13 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                         return;
                     }
                     panel.dispose();
-                    void vscode.window.showWarningMessage('SDSIO source settings changed. Reopen the System Analyzer to apply them.');
+                    void vscode.window.showWarningMessage('SDSIO source settings changed. Reopen the SDS Data View to apply them.');
                 });
             }
             const binding = await backend.openView();
             if (closing) { return; }
             stopped = backend.onStopped(error => {
-                reportError('System Analyzer backend stopped', error);
+                reportError('SDS Data View backend stopped', error);
                 panel.dispose();
             });
             events = backend.onViewEvent(binding.token, (name, params) => {
@@ -150,7 +150,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                     const error = new Error(name === 'openSignal'
                         ? 'Separate signal windows are unavailable here. Inspect the signal in its timeline lane.'
                         : 'Separate media windows are unavailable here. Use the sidebar preview, filmstrip and playback controls.');
-                    reportError('System Analyzer', error);
+                    reportError('SDS Data View', error);
                     throw error;
                 }
                 if (name === 'export' && params !== null && typeof params === 'object' && 'format' in params &&
@@ -181,12 +181,12 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                             });
                         }
                     })().catch(error => {
-                        if (!closing) { reportError('Could not export System Analyzer report', error); }
+                        if (!closing) { reportError('Could not export from SDS Data View', error); }
                         throw error;
                     });
                 }
-                const error = new Error('This action is not available in System Analyzer.');
-                reportError('System Analyzer', error);
+                const error = new Error('This action is not available.');
+                reportError('SDS Data View', error);
                 throw error;
             });
             diagnostics = observeSdsDiagnostics(backend, binding.token, entry => {
@@ -198,19 +198,19 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                 local.protocol = 'http:';
                 const forwarded = await vscode.env.asExternalUri(vscode.Uri.parse(local.href)).then(value => value, () => {
                     // A tunnel error may contain a credential-bearing URL.
-                    throw new Error('Could not forward the System Analyzer endpoint. Reopen the view to retry.');
+                    throw new Error('Could not forward the backend endpoint. Reopen the view to retry.');
                 });
                 if (closing) { return; }
                 // Forward HTTP first: VS Code's tunnel API does not map WebSocket schemes.
                 const endpoint = new URL(forwarded.toString());
                 if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
-                    throw new Error('Unsupported System Analyzer forwarding protocol.');
+                    throw new Error('Unsupported backend forwarding protocol.');
                 }
                 endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
                 forwardedEndpoint = forwardedViewerEndpoint(endpoint.href).href;
             }
             actions = attachViewActions(panel, group.files, sourceOptions?.streamNames ? state.configPath : undefined,
-                () => configManager.getConfigFile(), error => reportError('SDS Data view', error),
+                () => configManager.getConfigFile(), error => reportError('SDS Data View', error),
                 message => diag().warn(DiagnosticSource.Viewer, message));
             sessions.set(panel, { actions, export: async () => {
                 const format = await vscode.window.showQuickPick(['html', 'analysis', 'csv', 'tsv'], { title: 'Export SDS Data view' });
@@ -271,7 +271,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                 ...(configPath === undefined ? {} : { configPath }), ...(live && { live }) };
             await openRecording(state);
         } catch (error) {
-            reportError('Could not open System Analyzer', error);
+            reportError('Could not open SDS Data View', error);
         }
     }
 
@@ -287,12 +287,12 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
         async deserializeWebviewPanel(panel, state: unknown) {
             try {
                 if (shuttingDown) { panel.dispose(); return; }
-                if (!isRestoreState(state)) { throw new Error('Invalid System Analyzer source descriptor.'); }
+                if (!isRestoreState(state)) { throw new Error('Invalid saved recording details.'); }
                 requireDesktop();
                 await openRecording(state, panel);
             } catch (error) {
                 panel.dispose();
-                reportError('Could not restore System Analyzer', error);
+                reportError('Could not restore SDS Data View', error);
             }
         },
     }));

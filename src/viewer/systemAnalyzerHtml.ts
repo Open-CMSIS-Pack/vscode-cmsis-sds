@@ -76,7 +76,7 @@ export function buildSystemAnalyzerHtml(binding: ViewerBinding, assetRoot: strin
             });
             addEventListener('pagehide', () => viewer.dispose(), { once: true });
         } catch (error) {
-            container.textContent = 'Could not start System Analyzer.';
+            container.textContent = 'Could not start Timeline.';
             container.setAttribute('role', 'alert');
             throw error;
         }

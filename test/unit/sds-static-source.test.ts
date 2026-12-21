@@ -59,7 +59,7 @@ describe('immutable static SDS sources', () => {
         expect(reader.cursor({ signalId: 'content:reading', time: 0 })).toMatchObject({ value: 7 });
         fs.writeFileSync(filePath, block(9));
         expect(() => reader.cursor({ signalId: 'content:reading', time: 0 })).toThrow(/static SDS input changed/);
-        expect(() => reader.catalogue()).toThrow(/Reopen/);
+        expect(() => reader.catalogue()).toThrow('Reopen the SDS Data View. Use live mode');
         fs.writeFileSync(filePath, block(7));
         expect(() => reader.inspect({ streamId: 'sds', time: 0 })).toThrow(/static SDS input changed/);
     });

@@ -54,7 +54,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                 }
                 await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
-                vscode.window.showErrorMessage(`Failed to open viewer: ${err instanceof Error ? err.message : String(err)}`);
+                vscode.window.showErrorMessage(`Could not open SDS Data View: ${err instanceof Error ? err.message : String(err)}`);
             }
         })
     );
@@ -174,7 +174,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
                 }
                 await vscode.commands.executeCommand('arm-sds.openSystemAnalyzerPreview', filePath);
             } catch (err) {
-                vscode.window.showErrorMessage(`Failed to open System Analyzer: ${err instanceof Error ? err.message : String(err)}`);
+                vscode.window.showErrorMessage(`Could not open SDS Data View: ${err instanceof Error ? err.message : String(err)}`);
             }
         })
     );

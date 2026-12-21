@@ -91,7 +91,7 @@ describe('System Analyzer package validation', () => {
     it('rejects an old installed dependency after updating the artifact', () => {
         const root = fixture();
         writeFileSync(path.join(root, 'node_modules/cmsis-timeline-ui/package.json'), JSON.stringify({ name: 'cmsis-timeline-ui', version: '0.0.9' }));
-        expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('Installed System Analyzer');
+        expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('Installed Timeline package');
     });
 
     it('rejects viewer output copied from an earlier build', () => {

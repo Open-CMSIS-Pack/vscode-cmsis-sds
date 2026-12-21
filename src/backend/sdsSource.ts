@@ -177,7 +177,7 @@ function staticFileGuard(filePath: string): (fd?: number) => void {
             try {
                 if (!same(fs.statSync(filePath, { bigint: true })) ||
                     (fd !== undefined && !same(fs.fstatSync(fd, { bigint: true })))) {
-                    failure = `${filePath}: static SDS input changed. Reopen the recording or use Open Live System Analyzer.`;
+                    failure = `${filePath}: static SDS input changed. Reopen the SDS Data View. Use live mode if recording is still in progress.`;
                 }
             } catch (error) {
                 failure = `${filePath}: static SDS input is unavailable: ${error instanceof Error ? error.message : String(error)}. Reopen the recording.`;
