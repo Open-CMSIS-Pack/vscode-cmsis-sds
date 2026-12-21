@@ -45,11 +45,33 @@ function escapeRegex(value: string): string {
 
 export function toolboxNightlyPattern(target: VsceTarget): RegExp {
     const { directory, extension } = toolboxPlatform(target);
-    return new RegExp(`^${directory}-v.+\\.${escapeRegex(extension)}$`);
+    return new RegExp(`^${directory}-.+\\.${escapeRegex(extension)}$`);
 }
 
 // upload-artifact's archive:false uploads the platform archive itself, not a ZIP wrapper.
 export class ToolboxWorkflowAsset extends GitHubWorkflowAsset {
+    protected override async findLastWorkflowRunArtifact(): ReturnType<GitHubWorkflowAsset['findLastWorkflowRunArtifact']> {
+        const octokit = await this.getOctokit();
+        const { data } = await octokit.rest.actions.listWorkflowRuns({
+            ...this.repoAndOwner, workflow_id: this.workflow, per_page: 50,
+        });
+        const runs = data.workflow_runs
+            .filter(run => run.event === 'schedule' && run.conclusion === 'success')
+            .sort((first, second) => Date.parse(second.created_at) - Date.parse(first.created_at) ||
+                second.run_number - first.run_number || second.id - first.id);
+
+        for (const run of runs) {
+            const { data: artifacts } = await octokit.rest.actions.listWorkflowRunArtifacts({
+                ...this.repoAndOwner, run_id: run.id, per_page: 100,
+            });
+            const artifact = artifacts.artifacts.find(item => item.name.match(this.artifactName) && !item.expired);
+            if (artifact) {
+                return { run, artifact };
+            }
+        }
+        throw new Error(`No non-expired artifact found matching ${String(this.artifactName)} in successful scheduled runs of ${this.owner}/${this.repo} workflow ${this.workflow}`);
+    }
+
     override async copyTo(dest?: string): Promise<string> {
         const { artifact } = await this.lastWorkflowRunArtifact;
         const directory = dest === undefined ? await this.mkTempDir() : await this.mkDest(dest);
