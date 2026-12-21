@@ -164,7 +164,7 @@ describe('setupSdsioConfigLifecycle', () => {
         await lifecycle.setActiveConfig(undefined, true);
 
         expect(configManager.setConfigFile).toHaveBeenLastCalledWith(undefined);
-        expect(explorerTreeView.description).toBeUndefined();
+        expect(explorerTreeView.description).toBe('');
         expect(vscodeMockState.updateMock).toHaveBeenLastCalledWith(
             'configFile',
             '',
@@ -250,7 +250,7 @@ describe('setupSdsioConfigLifecycle', () => {
 
         expect(missing.lifecycle.resolveConfigPathFromSettings()).toBeUndefined();
         expect(missing.configManager.setConfigFile).toHaveBeenLastCalledWith(undefined);
-        expect(missing.explorerTreeView.description).toBeUndefined();
+        expect(missing.explorerTreeView.description).toBe('');
     });
 
     it('resolves multi-root folder-prefixed settings and returns undefined for missing files', async () => {
@@ -330,7 +330,7 @@ describe('setupSdsioConfigLifecycle', () => {
         await lifecycle.setActiveConfig(missingPath, false);
 
         expect(configManager.setConfigFile).toHaveBeenCalledWith(undefined);
-        expect(explorerTreeView.description).toBeUndefined();
+        expect(explorerTreeView.description).toBe('');
         expect(vscodeMockState.updateMock).not.toHaveBeenCalled();
     });
 });

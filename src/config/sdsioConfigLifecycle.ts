@@ -37,7 +37,7 @@ export function setupSdsioConfigLifecycle(
         await vscode.commands.executeCommand('setContext', 'arm-sds.sdsio.hasConfig', Boolean(configPath));
         explorerTreeView.description = configPath
             ? path.basename(configPath, configFileExtension)
-            : undefined;
+            : '';
     };
 
     const toWorkspaceRelativeConfigPath = (configUri: vscode.Uri): string => {
