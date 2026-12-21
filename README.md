@@ -218,7 +218,7 @@ Enable **Export** in the System Analyzer toolbar settings and choose **Interacti
 
 Export currently accepts up to 4 MiB of SDS source bytes, 262,144 observations and 8 MiB of embedded capture JSON. Oversized exports fail explicitly. Reports preserve original samples, PCM, images, metadata, block boundaries, inspection and derived analysis.
 
-Other extensions can call the exported `createReport({ recording, output, narrative?, streamIds?, sourceReferences?, signal? })` service after activating `arm.cmsis-sds`. Input/output paths belong to the extension host; output must end in `.html`. The [backend contract](docs/specification/SDS_BACKEND_SPECIFICATION.md#portable-reports) documents the API. A [standalone embedding example](examples/system-analyzer/README.md) shows two independently bound viewers outside VS Code.
+Other extensions can call the exported `createReport({ recording, output, narrative?, streamIds?, sourceReferences?, signal? })` service after activating `arm.cmsis-sds`. Input/output paths belong to the extension host; output must end in `.html`. The [backend contract](docs/specification/SDS_BACKEND_SPECIFICATION.md#portable-reports) documents the API.
 
 Trusted host extensions can register bundled custom views with `registerViewModule(id, javascript)` before opening a view or generating a report. The returned disposable unregisters future use; open views keep their original module snapshot. Registered modules are embedded in reports, including hidden views. Recordings and metadata never automatically load scripts.
 
