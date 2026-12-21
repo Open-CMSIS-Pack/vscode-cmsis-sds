@@ -27,7 +27,7 @@ import { createSpeechFixture, speechIntervals } from '../speechFixture';
 
 const root = path.resolve(__dirname, '../..');
 
-test('portable HTML renders speech intervals in its Info lane without source clips or network', async ({ page, context }) => {
+test('portable HTML renders speech intervals as annotations without source clips or network', async ({ page, context }) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sds-speech-report-'));
     const inputs = path.join(directory, 'inputs'); fs.mkdirSync(inputs);
     const { sources, bytes, metadir } = createSpeechFixture(inputs);
@@ -53,7 +53,8 @@ test('portable HTML renders speech intervals in its Info lane without source cli
             };
         });
         await page.goto(pathToFileURL(output).href);
-        await expect(page.locator('#viewer .sv-info-row canvas')).toBeVisible();
+        await expect(page.locator('#viewer .sv-panel')).toBeVisible();
+        await expect(page.locator('#viewer .sv-info-row')).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => (window as unknown as { speechDrawn: string[] }).speechDrawn)).toContain('alpha');
         await expect.poll(() => page.evaluate(() => (window as unknown as { speechDrawn: string[] }).speechDrawn)).toContain('beta');
         await expect(page.getByRole('checkbox', { name: 'Plot Spoken words', exact: true })).toHaveCount(0);
@@ -98,12 +99,13 @@ test('packaged backend retains and encodes speech intervals for an audio-only as
         socket.send(JSON.stringify({ type: 'register', version: '1.0', token: binding.token }));
         const hello = await registration as { sessionId: number; catalogue: {
             signals: Array<{ id: string; graphType: number; infoOnly?: boolean }>;
-            rangeScopes: Array<{ id: number; infoLane: { signalIds: string[] } }>;
+            rangeScopes: Array<{ id: number; blockTimeSlots: boolean }>;
         } };
         const annotation = hello.catalogue.signals.find(signal => signal.infoOnly)!;
         expect(annotation).toMatchObject({ graphType: 3, infoOnly: true });
         expect(hello.catalogue.signals.map(signal => signal.id).sort()).toEqual(['audio:0', annotation.id].sort());
-        expect(hello.catalogue.rangeScopes[0].infoLane.signalIds).toEqual([annotation.id]);
+        expect(hello.catalogue.rangeScopes[0]).not.toHaveProperty('infoLane');
+        expect(hello.catalogue.rangeScopes[0].blockTimeSlots).toBe(true);
         const reply = receive(socket, frame => frame instanceof ArrayBuffer);
         socket.send(JSON.stringify({ type: 'viewport', version: '1.0', sessionId: hello.sessionId,
             sourceId: binding.sourceId, requestId: 1, viewportRevision: 1,

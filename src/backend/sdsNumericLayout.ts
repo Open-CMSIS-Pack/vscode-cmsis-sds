@@ -52,7 +52,10 @@ function readClasses(value: unknown) {
     if (value === undefined) { return classes; }
     if (!Array.isArray(value)) { throw new Error('sds.classes must be an array'); }
     for (const item of value) {
-        const entry = mapping(item, ['class', 'values'], 'sds.classes');
+        const entry = mapping(item, ['class', 'values', 'selection'], 'sds.classes');
+        if (entry.selection !== undefined && entry.selection !== 'multiple' && entry.selection !== 'one-of') {
+            throw new Error('Expected one-of or multiple class selection.');
+        }
         const name = text(entry.class, 'sds.classes.class');
         if (classes.has(name)) { throw new Error(`Duplicate SDS class ${name}`); }
         if (!entry.values || typeof entry.values !== 'object' || Array.isArray(entry.values)) {
@@ -188,6 +191,9 @@ export function readSdsLayout(metadataPath: string, filePath: string, live = fal
         if (!content) { throw new Error('Expected a numeric or media SDS layout'); }
         return {
             header, content, tickFrequency, sampleFrequency, audio, raster, metadataText,
+            classes: Array.isArray(sds.classes) ? sds.classes.map(entry => ({
+                name: String(entry.class), selection: entry.selection ?? 'one-of', values: entry.values,
+            })) : [],
             name: sds.name === undefined ? undefined : text(sds.name, 'sds.name'),
             description: sds.description === undefined ? undefined : text(sds.description, 'sds.description'),
         };

@@ -77,7 +77,11 @@ for (const kind of ['numeric', 'image', 'audio']) {
                     capture: embedded.capture, injected: 'injected' in window };
                 } finally { worker.terminate(); URL.revokeObjectURL(url); }
             }, kind);
-            expect(responses.gap).toBeNull();
+            if (kind === 'numeric') {
+                expect(responses.gap).toMatchObject({ time: 1.1, timeslot: 1000, value: 240 });
+            } else {
+                expect(responses.gap).toBeNull();
+            }
             expect(responses.block).toMatchObject({ size: 2, timeslot: 1000, blockCount: 3 });
             expect(responses.capture).toMatchObject({ unit: 's', sdsProfile: 'local-v1' });
             if (kind === 'numeric') expect(responses.block).toMatchObject({ records: [{ reading: 12 }, { reading: 240 }] });

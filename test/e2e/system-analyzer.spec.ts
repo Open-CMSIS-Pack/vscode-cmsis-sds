@@ -541,9 +541,9 @@ test('packaged numeric worker preserves fields, samples, and block inspection', 
         expect(await call('cursor', { signalId: 'content:reading', time: 1.13 })).toMatchObject({ result: { time: 1.13, value: 10 } });
         expect(await call('cursor', { signalId: 'content:state', time: 1.13 })).toMatchObject({ result: { value: 2, display: '2 (car)' } });
         expect(await call('cursor', { signalId: 'header:reading', time: 1.13 })).toMatchObject({ result: { time: 1, value: 4660 } });
-        expect(await call('cursor', { signalId: 'content:reading', time: 2 })).toMatchObject({ result: null });
+        expect(await call('cursor', { signalId: 'content:reading', time: 2 })).toMatchObject({ result: { time: 1.13, timeslot: 100, value: 10 } });
         expect(await call('inspect', { streamId: 'sds', time: 2 })).toMatchObject({ result: { size: 0, header: {}, records: [] } });
-        expect(await call('cursor', { signalId: 'content:reading', time: 2.5 })).toMatchObject({ result: null });
+        expect(await call('cursor', { signalId: 'content:reading', time: 2.5 })).toMatchObject({ result: { time: 1.13, timeslot: 100, value: 10 } });
         expect(await call('cursor', { signalId: 'header:reading', time: 2.5 })).toMatchObject({ result: { time: 2.5, value: 7 } });
         expect(await call('inspect', { streamId: 'sds', time: 2.5 })).toMatchObject({ result: { size: 2, header: { reading: 7 }, records: [] } });
 
@@ -1467,7 +1467,7 @@ test('packaged worker authorizes bindings and serves SDS RPC and binary ranges',
         }
         expect(await call('fit')).toMatchObject({ result: { start: 1, end: 3 } });
         expect(await call('cursor', { signalId: 'data_size', time: 1.5 })).toMatchObject({ result: { time: 1, value: 3 } });
-        expect(await call('cursor', { signalId: 'data_size', time: 2.5 })).toMatchObject({ result: null });
+        expect(await call('cursor', { signalId: 'data_size', time: 2.5 })).toMatchObject({ result: { time: 1, timeslot: 1000, value: 3 } });
         expect(await call('inspect', { streamId: 'sds', time: 2.5 })).toMatchObject({ result: { time: 2, timeslot: 2000, size: 0, blockCount: 3, records: [] } });
         expect(await call('navigate', { mode: 'next', time: 1 })).toMatchObject({ result: { time: 2 } });
         expect(await call('cursor', { signalId: 'data_size', time: '1' })).toMatchObject({ type: 'error', code: 'invalidRequest' });
@@ -1742,7 +1742,9 @@ for (const scenario of [
                     await expect.poll(() => connections[index]).toMatchObject({
                         requests: expect.arrayContaining(['viewport']), graphTypes: expect.arrayContaining([scenario.name === 'camera' ? 4 : 1]), sessionId: expect.any(Number),
                     });
-                    await expect(page.getByText(path.basename(source.file), { exact: true }).first()).toBeVisible();
+                    await expect(page.locator('.sv-panel-name strong')).toHaveText(scenario.name === 'numeric' ? 'Measurements' :
+                        scenario.name === 'camera' ? 'Camera' : path.basename(source.file));
+                    await expect(page.locator('.sv-info-row, .sv-config')).toHaveCount(0);
                     await expect(page.getByText(scenario.field, { exact: true }).first()).toBeVisible();
                     return connections[index]?.sessionId;
                 }

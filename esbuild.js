@@ -74,13 +74,18 @@ const backendBuild = {
 };
 
 async function copyAnalyzerAssets() {
-    const viewer = require.resolve('cmsis-timeline-ui/assets/viewer.js');
+    const localPackage = path.resolve('.work', 'timeline-ui-local');
+    const local = !production && (process.env.CMSIS_TIMELINE_UI_DIR ||
+        (await fs.stat(localPackage).catch(() => undefined))?.isDirectory() && localPackage);
+    if (local) console.log('Using local Timeline UI package from', local);
+    const asset = name => local ? path.resolve(local, 'dist', name) : require.resolve(`cmsis-timeline-ui/assets/${name}`);
+    const viewer = asset('viewer.js');
     const wsLicense = path.join(path.dirname(require.resolve('ws/package.json')), 'LICENSE');
     const yamlLicense = path.join(path.dirname(require.resolve('yaml/package.json')), 'LICENSE');
     const assets = [
         [viewer, 'assets/viewer.js'],
         ...['viewer.css', 'codicons/codicon.css', 'codicons/codicon.ttf'].map(name => [
-            require.resolve(`cmsis-timeline-ui/assets/${name}`), `assets/${name}`,
+            asset(name), `assets/${name}`,
         ]),
         [path.join(path.dirname(viewer), 'LICENSE'), 'LICENSE'],
         [path.join(path.dirname(viewer), 'THIRD_PARTY_NOTICES.txt'), 'THIRD_PARTY_NOTICES.txt'],

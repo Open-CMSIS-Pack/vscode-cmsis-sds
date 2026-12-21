@@ -177,7 +177,8 @@ test('normal report export retains every grouped stream and renders alone offlin
         const lane = filename === members[3] ? page.getByLabel(`${filename} timeline`, { exact: true }) : page.locator(`[data-track="${signal.id}"]`);
         await lane.scrollIntoViewIfNeeded(); await expect(lane).toBeVisible();
         await lane.click({ position: { x: 20, y: 20 } });
-        await expect(page.getByRole('status')).not.toContainText(/unknown|unsupported|failed/i);
+        await expect(page.getByRole('status', { includeHidden: true })).not.toContainText(/unknown|unsupported|failed/i);
+        await expect(page.locator('.sv-info-row')).toHaveCount(0);
     }
     const responses = await page.evaluate(async (members) => {
         const capture = JSON.parse(document.getElementById('capture')!.textContent!).capture;

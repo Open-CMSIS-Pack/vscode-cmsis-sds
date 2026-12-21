@@ -41,9 +41,10 @@ afterEach(async () => {
 });
 
 describe('immutable static SDS sources', () => {
-    it('exposes Info lanes, exact point slots, original ticks and transition snapping', async () => {
+    it('omits Info lanes and exposes block navigation, exact point slots, original ticks and transition snapping', async () => {
         const { reader } = await fixture();
-        expect(reader.catalogue().rangeScopes[0].infoLane).toMatchObject({ label: 'Info', rangeTypes: [23] });
+        expect(reader.catalogue().rangeScopes[0]).not.toHaveProperty('infoLane');
+        expect(reader.catalogue().rangeScopes[0].blockTimeSlots).toBe(true);
         expect(reader.timeSlot({ scopeId: 1, time: 0, mode: 'at' })).toEqual({ time: 0, end: 0 });
         expect(reader.timeSlot({ scopeId: 1, time: 0.1, mode: 'at' })).toBeNull();
         expect(reader.timeSlot({ scopeId: 1, time: 0.1, mode: 'at', start: 0, end: 1 })).toEqual({ time: 0, end: 0 });

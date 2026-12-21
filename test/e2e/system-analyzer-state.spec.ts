@@ -59,7 +59,10 @@ test('export restores the selected signals, time interval and marker provided by
         await page.goto(pathToFileURL(output).href);
         await expect(page.getByTitle('Plot c1', { exact: true })).toBeChecked();
         await expect(page.getByTitle('Plot c2', { exact: true })).not.toBeChecked();
-        await expect(page.getByText(/Cursor 500 ms/)).toBeVisible();
+        await expect(page.locator('.sv-ruler-title')).toContainText('Marker 0:500');
+        await expect(page.getByRole('toolbar').getByRole('button')).toHaveCount(7);
+        await expect(page.locator('.sv-config, .sv-info-row')).toHaveCount(0);
+        await expect(page.locator('.sv-statistics')).toContainText('slot: 0 block: 1 of 1 block-size: 256 bytes');
     } finally {
         await page.goto('about:blank').catch(() => {});
         await backend.dispose();

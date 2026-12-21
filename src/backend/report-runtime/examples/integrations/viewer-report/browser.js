@@ -74,6 +74,7 @@ function receive(message) {
 
 viewer = ViewerUI.mount(document.getElementById('viewer'), {
   title: viewerOptions?.title || 'SDS Viewer',
+  presentation: viewerOptions?.presentation, fitScope: 'displayed', blockLayout: true, rulerPosition: 'top', statusBar: false, zoomAnchor: 'center', minimumSidebarWidth: 80,
   profile: viewerOptions?.profile || 'sds',
   focused: viewerOptions?.focused, viewState: viewerOptions?.viewState,
   sourceId: capture.catalogue?.sourceId || 'report',

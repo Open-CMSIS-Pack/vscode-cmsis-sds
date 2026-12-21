@@ -43,6 +43,13 @@ for (const scenario of scenarios) {
                 const capture = JSON.parse(JSON.stringify(await source.exportCapture({}, context())));
                 const offline = new RecordingSnapshot(capture);
                 expect(offline.fit({})).toEqual(source.fit({}));
+                if (scenario.kind.startsWith('numeric')) {
+                    for (const adapter of [source, offline]) {
+                        expect(adapter.inspect({ streamId: 'sds', time: 2.5 })).toMatchObject({ timeslot: 250, size: 0, blockNumber: 3 });
+                        expect(adapter.cursor({ signalId: 'content:reading', time: 2.5 })).toMatchObject({ timeslot: 100, value: 19 });
+                        expect(adapter.cursor({ signalId: 'header:header', time: 2.5 })).toMatchObject({ timeslot: 200, value: 2 });
+                    }
+                }
                 for (const signal of source.catalogue().signals) {
                     for (const [start, end] of [[-1, 4], [1, 1.13], [1.13, 3], [2, 2.5], [3, 4]]) {
                         for (const last of [false, true]) {

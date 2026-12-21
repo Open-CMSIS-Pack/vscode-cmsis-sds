@@ -39,14 +39,14 @@ const raster = { t0: 2, start: 2, end: 3.125, dt: 0.125, width: 9 };
 const expected = { items: [{ x: 1, x2: 3, text: 'alpha' }, { x: 4, x2: 7, text: 'beta' }] };
 
 describe('timed speech labels through SDS sources and portable captures', () => {
-    it('publishes exact intervals in the Info lane and preserves gaps and left overlap offline', async () => {
+    it('publishes exact intervals without an Info lane and preserves gaps and left overlap offline', async () => {
         const { sources, bytes } = fixture();
         const source = await openSource(sources[0], context()); cleanup.push(() => source.dispose());
         const catalogue = source.catalogue();
         const labels = catalogue.signals.find(signal => signal.infoOnly)!;
         expect(labels).toMatchObject({ graphType: 3, infoOnly: true, streamId: 'sds' });
         expect(labels).not.toHaveProperty('analysis');
-        expect(catalogue.rangeScopes[0].infoLane?.signalIds).toEqual([labels.id]);
+        expect(catalogue.rangeScopes[0]).not.toHaveProperty('infoLane');
         expect(catalogue.streams[0].fields.some(field => field.signalId === labels.id)).toBe(false);
         const capture = JSON.parse(JSON.stringify(await source.exportCapture({}, context())));
         expect(capture.streams[0].signals.find((signal: { id: string }) => signal.id === labels.id).samples).toEqual(speechIntervals);
@@ -72,7 +72,7 @@ describe('timed speech labels through SDS sources and portable captures', () => 
         expect(fs.readFileSync(sources[0].filePath)).toEqual(bytes);
     });
 
-    it('remaps annotations and Info-lane bindings per recording-set member and retains focused labels', async () => {
+    it('remaps annotations without Info lanes per recording-set member and retains focused labels', async () => {
         const { sources, directory, metadir } = fixture(['mic.session.0.sds', 'ear.session.0.p.sds']);
         const options = resolveSdsRecordingSourceOptions(sources[0].filePath, { metadir, metadataPath: sources[0].metadataPath, streamNames: new Set(['mic', 'ear']) });
         expect(options).toMatchObject({ format: 'recording-set', sources: [{ metadir }, { metadir }] });
@@ -85,7 +85,7 @@ describe('timed speech labels through SDS sources and portable captures', () => 
         const offline = new RecordingSnapshot(capture);
         for (const label of labels) {
             const scope = catalogue.rangeScopes.find(scope => scope.streamId === label.streamId)!;
-            expect(scope.infoLane?.signalIds).toEqual([label.id]);
+            expect(scope).not.toHaveProperty('infoLane');
             const trace = { signalId: label.id, graphType: 3 };
             expect(await source.viewport(trace, raster, context())).toEqual(expected);
             expect(await offline.viewport(trace, raster, context())).toEqual(expected);
@@ -94,7 +94,7 @@ describe('timed speech labels through SDS sources and portable captures', () => 
                 const { catalogueForSelection } = require('../../src/backend/' + module);
                 const selected = catalogueForSelection(catalogue, [audio.id]);
                 expect(selected.signals.map((signal: { id: string }) => signal.id).sort()).toEqual([audio.id, label.id].sort());
-                expect(selected.rangeScopes[0].infoLane.signalIds).toEqual([label.id]);
+                expect(selected.rangeScopes[0]).not.toHaveProperty('infoLane');
             }
         }
     });

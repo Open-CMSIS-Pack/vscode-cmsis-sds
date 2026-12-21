@@ -15,6 +15,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import type { readPresentation } from './sdsPresentation';
 import type { ViewerBinding } from '../backend/systemAnalyzer';
 import { localViewerEndpoint, forwardedViewerEndpoint } from './systemAnalyzerEndpoint';
 import { renderViewModuleScripts } from '../backend/viewModules';
@@ -31,12 +32,13 @@ export interface SystemAnalyzerRestoreState {
 }
 
 export function buildSystemAnalyzerHtml(binding: ViewerBinding, assetRoot: string, cspSource: string, state?: SystemAnalyzerRestoreState,
-    forwardedEndpoint?: string, modules: readonly string[] = []): string {
+    forwardedEndpoint?: string, modules: readonly string[] = [], presentation?: ReturnType<typeof readPresentation>): string {
     const local = localViewerEndpoint(binding.url);
     const endpoint = forwardedEndpoint === undefined ? local : forwardedViewerEndpoint(forwardedEndpoint);
     const nonce = randomBytes(16).toString('base64');
     const mountOptions = JSON.stringify({
         endpoint: endpoint.href, sourceId: binding.sourceId, token: binding.token,
+        presentation, fitScope: 'displayed', blockLayout: true, rulerPosition: 'top', statusBar: false, zoomAnchor: 'center', minimumSidebarWidth: 80,
         profile: 'sds', hostEvents: true, readOnly: true,
     }).replace(/</g, '\\u003c');
     const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${cspSource} 'unsafe-inline'; ` +
@@ -61,8 +63,17 @@ export function buildSystemAnalyzerHtml(binding: ViewerBinding, assetRoot: strin
     <script nonce="${nonce}">
         const container = document.getElementById('viewer');
         try {
-            ${restore ? `acquireVsCodeApi().setState(${restore});` : ''}
-            const viewer = ViewerUI.mount(container, ${mountOptions});
+            const options = ${mountOptions};
+            if (typeof acquireVsCodeApi === 'function') {
+                const host = acquireVsCodeApi();
+                ${restore ? `host.setState(${restore});` : ''}
+                options.onBlockAction = event => host.postMessage(event);
+            }
+            const viewer = ViewerUI.mount(container, options);
+            addEventListener('message', event => {
+                if (event.data?.type === 'frameClosed') viewer.closeFrame?.(event.data.streamId);
+                if (event.data?.type === 'presentation') viewer.setPresentation?.(event.data.value);
+            });
             addEventListener('pagehide', () => viewer.dispose(), { once: true });
         } catch (error) {
             container.textContent = 'Could not start System Analyzer.';

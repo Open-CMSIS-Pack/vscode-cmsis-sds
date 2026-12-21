@@ -19,7 +19,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createFileSdsBackend } from './systemAnalyzer';
 import { validateViewModules } from './viewModules';
-import type { SdsFileBackendOptions } from './sdsSourceOptions';
+import { readPresentation } from '../viewer/sdsPresentation';
+import { discoverSdsRecordingGroup, type SdsFileBackendOptions } from './sdsSourceOptions';
 
 export interface ReportOptions {
     recording: string;
@@ -36,7 +37,7 @@ interface ReportWriter {
     writeHtml(destination: string, assets: string, capture: unknown, options: {
         narrative?: string; sourceReferences?: ReportOptions['sourceReferences']; signal?: AbortSignal;
         modules?: readonly string[];
-        state?: unknown; viewerOptions: { title: string; profile: 'sds' };
+        state?: unknown; viewerOptions: { title: string; profile: 'sds'; presentation?: ReturnType<typeof readPresentation> };
     }): Promise<void>;
     writeTables(destination: string, capture: unknown, options: {
         format: 'csv' | 'tsv'; signalIds?: string[]; start?: number; end?: number;
@@ -62,7 +63,7 @@ export async function writeSystemAnalyzerTable(extensionPath: string, output: st
 }
 
 export async function writeSystemAnalyzerReport(extensionPath: string, output: string, capture: unknown,
-    options: Pick<ReportOptions, 'narrative' | 'sourceReferences' | 'signal' | 'state'> & { modules?: readonly string[] } = {}): Promise<string> {
+    options: Pick<ReportOptions, 'narrative' | 'sourceReferences' | 'signal' | 'state'> & { modules?: readonly string[]; presentation?: ReturnType<typeof readPresentation> } = {}): Promise<string> {
     if (typeof output !== 'string' || !path.isAbsolute(output) || path.extname(output).toLowerCase() !== '.html') {
         throw new Error('A report output must be an absolute .html path.');
     }
@@ -80,7 +81,7 @@ export async function writeSystemAnalyzerReport(extensionPath: string, output: s
     const directory = path.join(extensionPath, 'out/system-analyzer');
     const writer: ReportWriter = createRequire(__filename)(path.join(directory, 'backend/report-writer.js'));
     await writer.writeHtml(output, path.join(directory, 'assets'), capture, { ...options, modules,
-        viewerOptions: { title: 'System Analyzer', profile: 'sds' },
+        viewerOptions: { title: 'System Analyzer', profile: 'sds', ...(options.presentation && { presentation: options.presentation }) },
     });
     return output;
 }
@@ -108,13 +109,20 @@ export function createReportService(extensionPath: string, getViewModules: () =>
             const signal = options.signal ? AbortSignal.any([abort.signal, options.signal]) : abort.signal;
             const resolved: SdsFileBackendOptions | undefined = options.source ?? getSourceOptions(options.recording);
             const { live: _live, ...sourceOptions } = resolved || {};
-            const backend = createFileSdsBackend(extensionPath, options.recording, resolved ? sourceOptions : undefined);
+            const group = discoverSdsRecordingGroup(options.recording, sourceOptions.streamNames);
+            const backend = createFileSdsBackend(extensionPath, options.recording, resolved ? sourceOptions : undefined, group);
             active.set(backend, abort);
             try {
                 const binding = await backend.openView();
                 const capture = await backend.call('exportCapture', options.streamIds === undefined ? {} : { streamIds: options.streamIds },
                     binding.token, { signal });
-                return await writeSystemAnalyzerReport(extensionPath, options.output, capture, { ...options, signal, modules });
+                const presentation = readPresentation(group.files);
+                if (options.streamIds) {
+                    for (const id of Object.keys(presentation.streams)) {
+                        if (!options.streamIds.includes(id)) { delete presentation.streams[id]; }
+                    }
+                }
+                return await writeSystemAnalyzerReport(extensionPath, options.output, capture, { ...options, signal, modules, presentation });
             } finally {
                 try { await backend.dispose(); } finally { active.delete(backend); }
             }

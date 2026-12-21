@@ -52,6 +52,17 @@
                 "icon": "$(graph-line)"
             },
             {
+                "command": "arm-sds.exportDataView",
+                "title": "Export SDS Data View",
+                "category": "SDS Tools",
+                "enablement": "activeWebviewPanelId == arm-sds.systemAnalyzerPreview"
+            },
+            {
+                "command": "arm-sds.restoreStreams",
+                "title": "Restore Hidden Streams",
+                "category": "SDS Tools"
+            },
+            {
                 "command": "arm-sds.openSystemAnalyzerPreview",
                 "title": "Open System Analyzer",
                 "category": "SDS Tools"
@@ -211,7 +222,17 @@
             }
         ],
         "menus": {
+            "editor/title": [
+                {
+                    "command": "arm-sds.exportDataView",
+                    "when": "activeWebviewPanelId == arm-sds.systemAnalyzerPreview"
+                }
+            ],
             "view/title": [
+                {
+                    "command": "arm-sds.restoreStreams",
+                    "when": "view == sdsExplorer"
+                },
                 {
                     "command": "arm-sds.sdsinterface.play",
                     "when": "view == sdsExplorer",

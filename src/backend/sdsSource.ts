@@ -380,6 +380,22 @@ function createReader(filePath: string, streamName: string | undefined, records:
         return decode(i, data ?? payload(i), [field.descriptor], offset)[field.name];
     }
 
+    // Index only on the first miss. Long runs of empty blocks must not make pointer moves linear.
+    const previousSamples = new Map<string, Int32Array>();
+    function observationBlock(index: number, field: Field) {
+        if (index < 0 || observationCount(index, field) || audio) { return index; }
+        let previous = previousSamples.get(field.section);
+        if (!previous) {
+            previous = new Int32Array(records.length);
+            for (let i = 0, last = -1; i < records.length; i++) {
+                if (observationCount(i, field)) { last = i; }
+                previous[i] = last;
+            }
+            previousSamples.set(field.section, previous);
+        }
+        return previous[index];
+    }
+
     function frameBoundary(i: number, field: Field, time: number, inclusive = false): number {
         let lo = 0;
         let hi = observationCount(i, field);
@@ -511,6 +527,8 @@ function createReader(filePath: string, streamName: string | undefined, records:
     }
 
     return {
+        // Internal, zero-copy clock for exact recording-set comparisons.
+        blockClock: () => ({ records, tickFrequency }),
         catalogue() {
             verify();
             const axes = ['x', 'y', 'z'].map(name => fields.find(field => field.name.toLowerCase() === name && !field.descriptor?.dimensions));
@@ -522,7 +540,8 @@ function createReader(filePath: string, streamName: string | undefined, records:
                 capabilities: audio || image ? ['navigate', 'media', 'inspectPaging', 'statistics', 'timeSlot', 'transition'] : ['navigate', 'inspectPaging', 'statistics', 'timeSlot', 'transition'],
                 signals,
                 streams: [{
-                    id: streamId, label, description: layout?.description, kind: audio ? 'audio' : image ? 'image' : 'values', ...range, blockCount: records.length,
+                    id: streamId, label, tickFrequency, ...(layout?.classes.length ? { classes: layout.classes } : {}),
+                    description: layout?.description, kind: audio ? 'audio' : image ? 'image' : 'values', ...range, blockCount: records.length,
                     ...(vector3D ? { vector3D } : {}),
                     ...(audio ? { audio } : {}),
                     ...(image ? { image: { pixelFormat: image.pixelFormat, width: image.width, height: image.height } } : {}),
@@ -530,7 +549,7 @@ function createReader(filePath: string, streamName: string | undefined, records:
                         ...(descriptor?.dimensions ? {} : { signalId }) })),
                 }],
                 tree: [{ id: streamId, kind: 'group', label, children: signals.filter(signal => !signal.infoOnly).map(signal => ({ ...signal, kind: 'signal' })) }],
-                rangeScopes: [{ id: rangeScopeId, scope: 'stream', streamId, blockTimeSlots: true, ...(records.length ? { infoLane: { id: `timeslots:${rangeScopeId}`, label: 'Info', rangeTypes: [0x17], ...(prompts.length ? { signalIds: [speechSignalId] } : {}) } } : {}) }],
+                rangeScopes: [{ id: rangeScopeId, scope: 'stream', streamId, blockTimeSlots: true }],
             };
         },
         fit({ streamIds }: { streamIds?: unknown }) {
@@ -590,7 +609,7 @@ function createReader(filePath: string, streamName: string | undefined, records:
             const time = requireTime(params.time);
             if ((image && params.signalId === imageSignalId) || (prompts.length && params.signalId === speechSignalId)) { return null; }
             const field = requireField(params.signalId);
-            const i = boundary(time, true) - 1;
+            const i = observationBlock(boundary(time, true) - 1, field);
             if (i < 0) { return null; }
             if (audio && time >= blockEnd(i)) { return null; }
             const frame = frameBoundary(i, field, time, true) - 1;
@@ -616,7 +635,7 @@ function createReader(filePath: string, streamName: string | undefined, records:
             const recordOffset = paged ? params.recordOffset as number : 0;
             if (recordOffset > recordCount) { fail('recordOffset exceeds the inspected record count.', 'invalidRequest'); }
             const count = paged ? Math.min(params.recordLimit as number, recordCount - recordOffset) : recordCount;
-            const block = { streamId, time: timeOf(i), timeslot: timestamp, size: dataSize, blockCount: records.length, byteOffset: dataOffset - 8,
+            const block = { streamId, time: timeOf(i), timeslot: timestamp, size: dataSize, blockNumber: i + 1, blockCount: records.length, byteOffset: dataOffset - 8,
                 ...(paged ? { recordOffset, recordCount } : {}) };
             if (image) {
                 const preview = params.includeImage === false ? null : imageAt(time, params.previewSize);
@@ -1071,6 +1090,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
             if (current() !== reader) { fail('SDS data changed during statistics.', 'readFailed'); }
             return result;
         },
+        blockClock: () => current().blockClock(),
         fit: (...args: Parameters<typeof prepared.reader.fit>) => current().fit(...args),
         transition: (...args: Parameters<typeof prepared.reader.transition>) => current().transition(...args),
         timeSlot: (...args: Parameters<typeof prepared.reader.timeSlot>) => current().timeSlot(...args),

@@ -96,6 +96,21 @@ The archive tests run without GitHub access. Before publishing, also download ea
 check the VSIX contains the executables directly under `extension/tools`, and smoke-test the binaries on
 matching operating systems. POSIX executable-mode assertions in the tests run only on Linux/macOS.
 
+### Local Timeline UI integration
+
+Build the matching Timeline UI branch with `npm ci`, `npm test` and
+`npm run package` in its own checkout. For a development build, set
+`CMSIS_TIMELINE_UI_DIR` to the built `packages/viewer-ui` directory or
+extract the resulting npm tarball into the ignored directory
+`.work/timeline-ui-local` with its leading `package/` directory stripped.
+The directory must contain `dist/viewer.js`, the styles, font and license notices.
+
+Run `npm run compile` and `npm run test:e2e` in the extension checkout.
+The directory override also works with the F5 compile task. Remove the local
+override to return to the pinned package. Production builds always use the
+pinned release. Before merging a dependent change, publish a compatible UI
+release and update the provenance and lockfile.
+
 ### System Analyzer build and smoke test
 
 The extension build copies the pinned CMSIS Timeline UI release package and bundles the RPC backend without a sibling checkout.

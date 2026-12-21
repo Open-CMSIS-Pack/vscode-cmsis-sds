@@ -16,6 +16,13 @@ All times below are in seconds. Interval ends are exclusive.
 | D3 | [Speech recording](../../test/speechFixture.ts) | The word alpha spans [2.125, 2.375). The word beta spans [2.500, 2.875). |
 | D4 | [Raw video](../../test/e2e/system-analyzer-baseline.spec.ts) | Four 2 Ã— 1 RGB888 frames at 2 fps. Every pixel is RGB (250, 10, 20). |
 | D5 | Live and incomplete data | Start with D1. Append a block at tick 18 declaring two payload bytes. Write the low byte of value 12 first. Withhold the high byte until requested. |
+| D6 | [Configuration](../../test/unit/sds-presentation.test.ts) | Hide A and its x value. Retain the comment, enabled setting and entry B. Restore defaults and compare with the original mapping. |
+| D7 | [Tag files](../../test/e2e/system-analyzer-blocks.spec.ts) | With D1, use an empty global list, a point at tick 10 and an interval [10, 14). Expect two lanes and no Info lane. |
+| D8 | [Tied starts and gaps](../../test/unit/sds-snapshot-parity.test.ts) | At tick 250 the numeric block is empty. The latest header is 2 at tick 200 and the latest reading is 19 at tick 100. At tick 300 the later block wins. |
+| D9 | [Malformed data](../../test/e2e/system-analyzer.spec.ts) | A truncated static record fails validation. An incomplete live payload stays pending until completion or finalization. |
+| D10 | [Repeated content](../../test/unit/sds-export-capture.test.ts) | Sequence 23 appears once. Scaled readings are 9 and 19. Class values are 2 (car) and 7 (?). |
+| D11 | Synchronized playback | Duplicate D4 at starts 0 and 1. Add two 1 kHz mono PCM streams with 2,000 samples at starts 0 and 0.5. At 1.25 the images show frames 3 and 1. Only the active audio stream is audible. |
+| D12 | [Large recording](../../scripts/benchmark-system-analyzer.ts) | 128 blocks of 32,768 bytes each. Expect 2,096,640 observations and 20 completed queries. |
 
 ## Acceptance tests
 
@@ -63,7 +70,7 @@ Pause playback and wait for fonts, data and rendering to settle.
 | V1 | D2 after Fit, then after narrowing the editor to 768 pixels | The control fills the editor. Headings remain legible. The ruler, cursor and stream lanes stay aligned. No duplicate toolbar appears. |
 | V2 | D1 with A7 tags and the marker at tick 10 | The point, interval start and selected block align. The interval ends at tick 14. |
 | V3 | D3 at 2.25 and 2.45, connected and offline | Alpha appears at the first time. Neither word covers the second. Word boundaries match D3 in both views. |
-| V4 | D4 paused at 0.75 | The preview preserves the 2:1 aspect ratio and red color. The selected frame matches the cursor. |
+| V4 | D4 paused at 0.75 | The preview preserves the 2:1 aspect ratio and red color. The selected frame matches the marker. |
 
 Review the first capture against the expected result before approving it as a baseline.
 Compare subsequent captures with the same environment and state. Save the reference, actual image

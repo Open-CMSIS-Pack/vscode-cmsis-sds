@@ -84,7 +84,9 @@ vi.mock('vscode', () => {
     }));
 
     return {
+        ProgressLocation: { Window: 10 },
         window: {
+            withProgress: vi.fn((_options, run) => run()),
             createTreeView: createTreeViewMock,
             createWebviewPanel: createWebviewPanelMock,
             registerWebviewPanelSerializer: registerWebviewPanelSerializerMock,
@@ -493,7 +495,7 @@ describe('activate integration wiring', () => {
             if (scenario === 'restored' || live || scenario === 'worker exited' || (settingsChanged && scenario !== 'settings changed during startup')) {
                 expect(panel.webview.options).toEqual({ enableScripts: true, localResourceRoots: [{ fsPath: path.join(root, 'out', 'system-analyzer', 'assets') }] });
                 expect(panel.webview.html).toContain('https://webview.invalid/assets/viewer.js');
-                expect(panel.webview.html).toContain(`acquireVsCodeApi().setState(${JSON.stringify(state)});`);
+                expect(panel.webview.html).toContain(`host.setState(${JSON.stringify(state)});`);
                 expect(panel.webview.html).toContain('"token":"fresh-token"');
                 if (scenario === 'worker exited') {
                     previewBackend.onStopped.mock.calls[0][0](new Error('Worker exited unexpectedly'));

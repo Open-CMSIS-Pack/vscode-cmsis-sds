@@ -63,17 +63,13 @@ function catalogueForSelection(raw, signalIds, groupIds) {
     }
   }
   if (groupIds) collect(catalogue.tree || []);
-  // Preserve same-stream annotations referenced by a retained Info lane.
   const selectedSignals = catalogue.signals.filter((signal) => allowed.has(signal.id));
   const streamIds = new Set([...selectedSignals.map((signal) => signal.streamId), ...selectedGroups]);
   const scopes = new Set(selectedSignals.flatMap((signal) => signal.rangeScopeIds || []));
   const rangeScopes = (catalogue.rangeScopes || []).filter(scope => scopes.has(scope.id ?? scope) || streamIds.has(scope.streamId));
-  const annotations = new Map(catalogue.signals.filter(signal => signal.infoOnly).map(signal => [signal.id, signal]));
-  for (const scope of rangeScopes) {
-    for (const id of scope.infoLane?.signalIds || []) {
-      const signal = annotations.get(id);
-      if (signal && signal.streamId === scope.streamId) allowed.add(id);
-    }
+  // Keep timed annotations with their owner, independently of row presentation.
+  for (const signal of catalogue.signals) {
+    if (signal.infoOnly && streamIds.has(signal.streamId)) allowed.add(signal.id);
   }
   const signals = catalogue.signals.filter((signal) => allowed.has(signal.id));
   function prune(nodes) {
