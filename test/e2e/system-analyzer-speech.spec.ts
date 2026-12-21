@@ -15,6 +15,7 @@
  */
 
 // generated with AI
+import { recordingVisual } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { once } from 'node:events';
@@ -27,7 +28,7 @@ import { createSpeechFixture, speechIntervals } from '../speechFixture';
 
 const root = path.resolve(__dirname, '../..');
 
-test('portable HTML renders speech intervals as annotations without source clips or network', async ({ page, context }) => {
+test('portable HTML renders speech intervals as annotations without source clips or network', async ({ page, context }, info) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sds-speech-report-'));
     const inputs = path.join(directory, 'inputs'); fs.mkdirSync(inputs);
     const { sources, bytes, metadir } = createSpeechFixture(inputs);
@@ -61,6 +62,13 @@ test('portable HTML renders speech intervals as annotations without source clips
         const embedded = await page.evaluate(() => JSON.parse(document.getElementById('capture')!.textContent!).capture);
         const labels = embedded.catalogue.signals.find((signal: { infoOnly?: boolean }) => signal.infoOnly);
         expect(embedded.streams[0].signals.find((signal: { id: string }) => signal.id === labels.id).samples).toEqual(speechIntervals);
+        await page.setViewportSize({ width: 1024, height: 768 });
+        const ruler = page.getByLabel('Time ruler');
+        for (const time of [2.25, 2.45]) {
+            const width = (await ruler.boundingBox())!.width;
+            await ruler.click({ position: { x: width * (time - 2) / 1.125, y: 8 } });
+            await recordingVisual(page, info, 'V3-offline-' + time);
+        }
         expect(external).toEqual([]); expect(errors).toEqual([]);
     } finally {
         await page.goto('about:blank');

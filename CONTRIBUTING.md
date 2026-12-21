@@ -111,6 +111,14 @@ override to return to the pinned package. Production builds always use the
 pinned release. Before merging a dependent change, publish a compatible UI
 release and update the provenance and lockfile.
 
+### Recording layout screenshots
+
+Run `npm run test:e2e -- system-analyzer-blocks system-analyzer-multistream system-analyzer-speech`
+with the coordinated viewer package. The tests attach light and dark screenshots for review.
+Set `SDS_VISUAL_BASELINES` to a directory of independently approved PNGs named like the attachments.
+With this directory set, a missing reference or changed pixel fails the test. Review the
+reference, actual and difference images before approving a baseline change.
+
 ### System Analyzer build and smoke test
 
 The extension build copies the pinned CMSIS Timeline UI release package and bundles the RPC backend without a sibling checkout.

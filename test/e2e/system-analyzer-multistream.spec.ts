@@ -1,4 +1,5 @@
 // generated with AI
+import { recordingVisual } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
@@ -114,6 +115,12 @@ for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, lab
                 await expect(lane).toBeVisible();
                 await lane.click({ position: { x: 20, y: 20 } });
                 await expect.poll(() => inspections).toContain(item.id);
+            }
+            if (scenario.selected === 0 && scenario.label === 'capture.42') {
+                await page.getByRole('button', { name: 'Zoom to Fit' }).click();
+                await expect(page.getByRole('toolbar')).toHaveCount(1);
+                await recordingVisual(page, info, 'V1');
+                await recordingVisual(page, info, 'V1', 768);
             }
             const capture = await backend.call('exportCapture', {}, binding.token) as Capture;
             expect(capture.streams.map(item => item.id).sort()).toEqual(catalogue.streams.map(item => item.id).sort());

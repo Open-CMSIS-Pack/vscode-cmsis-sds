@@ -16,6 +16,7 @@
 
 // generated with AI
 
+import { recordingVisual } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -24,6 +25,27 @@ import { createReportService } from '../../src/backend/reportService';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
 
 const root = path.resolve(__dirname, '../..');
+
+test('the development viewer retains the pinned host API and rejects stale session events', () => {
+    const pinned = require('cmsis-timeline-ui');
+    const pinnedEvents = require('cmsis-timeline-ui/ui-events');
+    const local = process.env.CMSIS_TIMELINE_UI_DIR || path.join(root, '.work/timeline-ui-local');
+    const candidatePath = require('node:fs').existsSync(local) ? path.resolve(local) : path.dirname(require.resolve('cmsis-timeline-ui'));
+    const candidate = require(candidatePath);
+    const events = require(path.join(candidatePath, 'ui-events.js'));
+    expect(candidate.GetApiVersion()).toBe(pinned.GetApiVersion());
+    for (const key of Object.keys(pinned)) expect(typeof candidate[key]).toBe(typeof pinned[key]);
+    expect(events.UI_EVENT_VERSION).toBe(pinnedEvents.UI_EVENT_VERSION);
+    expect(events.EVENT_FLOW_VERSION).toBe(pinnedEvents.EVENT_FLOW_VERSION);
+    for (const [producer, consumer] of [[pinnedEvents, events], [events, pinnedEvents]]) {
+        const choices = producer.uiEvent(3, 'panelChoices', { streams: { sds: true }, signals: { reading: false } });
+        expect(consumer.validEvent(choices, 3, 'toWorker')).toBe(true);
+        expect(consumer.validEvent(choices, 4, 'toWorker')).toBe(false);
+        const request = producer.uiEvent(3, 'exportRequest', { format: 'html' });
+        expect(consumer.validEvent(request, 3, 'toGui')).toBe(true);
+        expect(consumer.validEvent(request, 3, 'toWorker')).toBe(false);
+    }
+});
 
 function block(tick: number, value: number) {
     const bytes = Buffer.alloc(10);
@@ -92,9 +114,100 @@ test('V2 offline tag lanes align with D1 and block commands preserve selection o
         return ctx.getImageData(0, 0, canvas.width, canvas.height).data.filter((value, i) => i % 4 === 3 && value > 0).length;
     })).toBeGreaterThan(1000);
     expect(errors).toEqual([]);
-    await page.screenshot({ path: info.outputPath('V2.png') });
+    await recordingVisual(page, info, 'V2');
     await page.getByRole('button', { name: 'Next Block' }).click();
     await expect(stats).toContainText('slot: 14 block: 2');
     await page.getByRole('button', { name: 'Previous Block' }).click();
     await expect(stats).toContainText('slot: 10 block: 1');
+});
+
+test('D10 inspect all numeric records without duplicating the first or dropping unchecked values', async ({ page }, info) => {
+    const dir = info.outputPath('large');
+    const recording = await probe(dir), output = info.outputPath('large.html');
+    const bytes = Buffer.alloc(8 + 300 * 2);
+    bytes.writeUInt32LE(600, 4);
+    for (let i = 0; i < 300; i++) bytes.writeUInt16LE(i + 1, 8 + 2 * i);
+    await fs.writeFile(recording, bytes);
+    await createReportService(root).createReport({ recording, output });
+    await page.goto(pathToFileURL(output).href);
+    const checkbox = page.getByRole('checkbox', { name: 'Plot reading' });
+    await checkbox.uncheck();
+    await expect(checkbox).not.toBeChecked();
+    const records = page.locator('.sv-records');
+    await expect(records.getByRole('cell', { name: '1', exact: true })).toBeVisible();
+    await records.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(records.getByRole('cell', { name: '300', exact: true })).toBeVisible();
+    await expect(page.locator('.sv-xy-lane')).toHaveCount(0);
+});
+
+test('V4 and D11 synchronize marker-selected frames across overlapping streams and blank the gap', async ({ page }, info) => {
+    const dir = info.outputPath('images'), output = info.outputPath('images.html');
+    await fs.mkdir(dir, { recursive: true });
+    const streamNames = new Set(['a', 'b']);
+    for (const name of streamNames) {
+        const bytes = Buffer.alloc(32);
+        bytes.writeUInt32LE(name === 'a' ? 0 : 8);
+        bytes.writeUInt32LE(24, 4);
+        bytes.fill(Buffer.from([250, 10, 20]), 8);
+        await fs.writeFile(path.join(dir, name + '.1.sds'), bytes);
+        await fs.writeFile(path.join(dir, name + '.sds.yml'),
+            'sds:\n  tick-frequency: 8\n  content:\n    - video: {pixel_format: RGB888, width: 2, height: 1, fps: 2, codec: raw}\n');
+    }
+    await createReportService(root).createReport({ recording: path.join(dir, 'a.1.sds'), output, source: { streamNames } });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(pathToFileURL(output).href);
+    const images = page.locator('.sv-thumb img');
+    await expect(images).toHaveCount(2);
+    await expect(page.locator('.sv-panel-name strong')).toHaveText(['a', 'b']);
+    const ruler = page.getByLabel('Time ruler');
+    const width = (await ruler.boundingBox())!.width;
+    const seek = (t: number) => ruler.click({ position: { x: width * t / 3, y: 12 } });
+    await seek(0.75);
+    await expect(images.nth(0)).toBeVisible();
+    await expect(images.nth(1)).toBeHidden();
+    await expect.poll(() => images.first().evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight, el.clientHeight])).toEqual([2, 1, 70]);
+    await recordingVisual(page, info, 'V4');
+    await seek(1.25);
+    await expect(images.nth(0)).toBeVisible();
+    await expect(images.nth(1)).toBeVisible();
+    await seek(2.25);
+    await expect(images.nth(0)).toBeHidden();
+    await expect(images.nth(1)).toBeVisible();
+});
+
+test('D11 switching audio streams closes the previous output and image playback silences audio', async ({ page }, info) => {
+    const dir = info.outputPath('media'), output = info.outputPath('media.html');
+    await fs.mkdir(dir, { recursive: true });
+    const streamNames = new Set(['left', 'right', 'video']);
+    for (const name of streamNames) {
+        const video = name === 'video';
+        const bytes = Buffer.alloc(8 + (video ? 24 : 4000));
+        bytes.writeUInt32LE(name === 'right' ? 500 : 0);
+        bytes.writeUInt32LE(bytes.length - 8, 4);
+        bytes.fill(video ? 125 : name === 'left' ? 20 : 80, 8);
+        await fs.writeFile(path.join(dir, name + '.1.sds'), bytes);
+        await fs.writeFile(path.join(dir, name + '.sds.yml'), 'sds:\n  name: ' + name + '\n  sample-frequency: 1000\n  content:\n' +
+            (video ? '    - video: {pixel_format: RGB888, width: 2, height: 1, fps: 2, codec: raw}\n' :
+                '    - audio: {bit-depth: 16, channels: 1}\n'));
+    }
+    await createReportService(root).createReport({ recording: path.join(dir, 'left.1.sds'), output, source: { streamNames } });
+    await page.addInitScript(() => {
+        const contexts: AudioContext[] = [];
+        Object.defineProperty(window, 'AudioContext', { value: class extends AudioContext {
+            constructor() { super(); contexts.push(this); }
+        } });
+        Object.defineProperty(window, 'outputs', { get: () => contexts.map(c => c.state) });
+    });
+    await page.goto(pathToFileURL(output).href);
+    const outputs = () => page.evaluate(() => (window as unknown as {outputs: string[]}).outputs);
+    const play = (name: string) => page.getByRole('button', { name: 'Play / Pause ' + name, exact: true });
+    await play('left').click();
+    await expect.poll(outputs).toEqual(['running']);
+    await play('right').click();
+    await expect.poll(outputs).toEqual(['closed', 'running']);
+    await play('video').click();
+    await expect.poll(outputs).toEqual(['closed', 'closed']);
+    await expect(play('video').locator('.codicon-debug-pause')).toBeVisible();
+    await play('video').click();
+    await expect(play('video').locator('.codicon-play')).toBeVisible();
 });
