@@ -1,0 +1,9 @@
+sds:
+  name: mic_stereo
+  description: Stereo 16-bit PCM
+  sample-frequency: 44100
+  content:
+    - audio:
+        bit-depth: 16
+        channels: 2
+        format: pcm

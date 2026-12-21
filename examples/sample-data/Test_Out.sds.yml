@@ -1,0 +1,11 @@
+sds:
+  name: Test_Out
+  description: ''
+  sample-frequency: 1000
+  content:
+    - value: x
+      type: uint16_t
+      unit: ''
+    - value: y
+      type: uint16_t
+      unit: ''
