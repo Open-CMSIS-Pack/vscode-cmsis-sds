@@ -24,12 +24,14 @@ import path from 'node:path';
 export async function recordingVisual(page: Page, info: TestInfo, name: string, width = 1024) {
     await page.setViewportSize({ width, height: 768 });
     const theme = await page.addStyleTag({ content: ':root {}' });
+    const originalKind = await page.locator('body').getAttribute('data-vscode-theme-kind');
     for (const mode of ['light', 'dark']) {
         await theme.evaluate((node, light) => {
             node.textContent = light ? ':root { --vscode-editor-background:#fff; --vscode-editor-foreground:#222;' +
                 '--vscode-descriptionForeground:#525252; --vscode-panel-border:#ddd; --vscode-sideBarSectionHeader-background:#eee;' +
                 '--vscode-list-activeSelectionBackground:#cce6ff; --vscode-toolbar-hoverBackground:#ddd; }' : '';
-            window.dispatchEvent(new Event('resize'));
+            // Mirror the theme change VS Code sends so canvas labels repaint with the CSS.
+            document.body.dataset.vscodeThemeKind = light ? 'vscode-light' : 'vscode-dark';
         }, mode === 'light');
         await page.evaluate(async () => {
             await document.fonts.ready;
@@ -60,5 +62,9 @@ export async function recordingVisual(page: Page, info: TestInfo, name: string, 
             expect(!!diff, 'Review visual difference for ' + filename).toBe(false);
         }
     }
-    await theme.evaluate(node => node.remove());
+    await theme.evaluate((node, kind) => {
+        node.remove();
+        if (kind === null) delete document.body.dataset.vscodeThemeKind;
+        else document.body.dataset.vscodeThemeKind = kind;
+    }, originalKind);
 }
