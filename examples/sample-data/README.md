@@ -54,4 +54,15 @@ Together, these files cover common SDS use cases: scalar sensor channels, calibr
 
 ## Converted recordings
 
-The [converted](converted/) directory contains WAV files for audio streams and MP4 files for image streams. Each file retains the stream name and recording label.
+The [converted](converted/) directory contains 28 JSONL references for value streams, WAV files for audio and MP4 files for images. Match files by their complete name before the extension, including any playback suffix. For example, compare `Test_Out.0.p.sds` with [Test_Out.0.p.jsonl](converted/Test_Out.0.p.jsonl).
+
+Each JSONL line contains a `timeslot` in seconds, optional `header` values and a `content` array. Use the stream metadata to interpret the rows.
+
+| Example | What to check |
+| --- | --- |
+| [multi_frame.0.jsonl](converted/multi_frame.0.jsonl) | 50 blocks expand to 500 samples. Compare the sample times and values, including those between block starts. |
+| [Test_In.4.jsonl](converted/Test_In.4.jsonl) and [Test_Out.4.jsonl](converted/Test_Out.4.jsonl) | Each recording has 70 zero-byte blocks. Empty strings mark missing samples. Preserve the gaps and distinguish them from numeric zeros. |
+| [obj_det_head.0.jsonl](converted/obj_det_head.0.jsonl) | Each block has a header and a variable number of detections. A count of zero corresponds to an empty content array. |
+| [empty.0.jsonl](converted/empty.0.jsonl) | The empty recording has a valid zero-line reference. |
+
+Upstream omits `Test_In.3.jsonl` because of its size. The recording is included. The local `CameraIn.0.sds` contains 25 frames from the longer MP4 preview, starting at tick 43604.

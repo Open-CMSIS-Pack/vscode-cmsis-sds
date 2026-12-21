@@ -14,7 +14,7 @@ Switch to the matching configuration before opening another collection. Each `*.
 
 | Folder | What to explore |
 | --- | --- |
-| [sample-data](sample-data/README.md) | Individual stream formats, empty blocks, multiple recording labels and playback results. Compare the original data with WAV and MP4 files in [converted](sample-data/converted/). |
+| [sample-data](sample-data/README.md) | Individual stream formats, empty blocks, multiple recording labels and playback results. Compare decoded values with [JSONL references](sample-data/README.md#converted-recordings) and review WAV and MP4 previews. |
 | [Executorch-Alif-Audio](Executorch-Alif-Audio/speech-app/) | Inspect 16 kHz mono speech and classification results. Some recordings deliberately remain unchanged for [timing error checks](#audio-timing-checks). |
 | [SDS-Examples](SDS-Examples/) | Compare algorithm inputs and outputs on Alif and ST boards. The `datatest` folders contain separate `Test_In` and `Test_Out` streams. |
 | [ModelNova](ModelNova/) | Rock, paper, scissors classification. Compare camera input, model input and model output. The label `rock.1` pairs `ML_In.rock.1.sds` with `ML_Out.rock.1.sds`. |
@@ -54,6 +54,6 @@ The [empty global tag file](Executorch-Alif-Audio/speech-app/test/recordings/2.s
 
 These are snapshots. The samples and recordings are included for inspection. Firmware, models and target build files remain in the source projects.
 
-- [SDS sample data](https://github.com/ReinhardKeil/sds-sample-data/tree/d3032aff166d11eeb9063f5f86ffbf554c30eed7) includes the original stream catalogue and converted files.
+- [SDS sample data](https://github.com/Open-CMSIS-Pack/sds-sample-data/tree/1318a0a4b9fa93a11445a3ad1e4ad4c871ebc017) supplies the stream catalogue and reference files. This collection omits CSV exports and keeps a one-second excerpt of `CameraIn.0.sds`.
 - [Executorch-Alif-Audio](https://github.com/ReinhardKeil/Executorch-Alif-Audio/tree/4bae4dad6a718b25601a6d65f0f264c23e28ad90) supplies the speech examples. The snapshot includes the local configuration changes and empty tag file.
 - [Arm SDS-Examples](https://github.com/Arm-Examples/SDS-Examples/tree/55ae9e6f74e340dc49bfbd49a035e5a4b20d12c0) and [Arm ModelNova](https://github.com/Arm-Examples/ModelNova/tree/5410cd802b965d53171cb9f779d3d5bf993df788) supply only `*.sds`, `*.sds.yml` and `*.sdsio.yml` files in their original directories.
