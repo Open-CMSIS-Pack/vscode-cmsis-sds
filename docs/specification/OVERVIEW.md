@@ -7,22 +7,24 @@ The viewer requests data for the visible time range as the user zooms or pans.
 
 ```mermaid
 flowchart TB
-    host["Arm SDS extension host<br/>Reads SDSIO configuration, manages editors<br/>and handles diagnostics and file dialogs"]
+    A["VS Code SDS Extension"]
+    B["SDS Data View<br/>Commands, configuration, lifecycle"]
+    C["CMSIS Timeline UI<br/>Rendering, navigation, interaction"]
+    D["Timeline Interface"]
+    E["SDS Backend<br/>Decoding, indexing, timing"]
+    F["SDS Recordings and Metadata"]
+    G["Future Trace and Event Backends"]
 
-    subgraph editor["SDS Data view · VS Code editor"]
-        ui["CMSIS Timeline UI<br/>Renders the timeline and handles<br/>navigation, inspection and playback"]
-    end
+    A --> B
+    B --> C
+    C <--> D
+    D <--> E
+    E --> F
+    D <-.-> G
 
-    subgraph backend["SDS backend"]
-        reader["SDS reader<br/>Finds matching recordings, validates metadata<br/>and decodes time-stamped blocks"]
-        adapter["SDS adapter<br/>Maps blocks to signals, time slots<br/>and inspection results"]
-        reader -->|Decoded blocks| adapter
-    end
-
-    host -->|Mounts one control| ui
-    host -->|Opens recording set| reader
-    ui -->|Queries| adapter
-    adapter -->|Timeline data| ui
+    style C fill:#cce9fa,stroke:#0078a8,color:#000
+    style D fill:#d8f3e4,stroke:#238552,color:#000
+    style G fill:#eeeeee,stroke:#999999,color:#000
 ```
 
 ## Which specification to use
