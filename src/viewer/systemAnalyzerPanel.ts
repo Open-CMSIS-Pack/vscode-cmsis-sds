@@ -20,7 +20,7 @@ import { createFileSdsBackend, observeSdsDiagnostics } from '../backend/systemAn
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
 import { writeSystemAnalyzerReport, writeSystemAnalyzerTable } from '../backend/reportService';
 import { localViewerEndpoint, forwardedViewerEndpoint } from './systemAnalyzerEndpoint';
-import { discoverSdsRecordingGroup, sdsProjectSourceOptions, sdsRecordingGroupKey, type SdsFileBackendOptions, type SdsRecordingGroup } from '../backend/sdsSourceOptions';
+import { discoverSdsRecordingGroup, sdsProjectSourceOptions, type SdsFileBackendOptions, type SdsRecordingGroup } from '../backend/sdsSourceOptions';
 import { SDS_FILE_MATCHER } from '../sds/fileNames';
 import { diag, DiagnosticSource } from '../diagnostics/sdsDiagnostics';
 import { buildSystemAnalyzerHtml, type SystemAnalyzerRestoreState } from './systemAnalyzerHtml';
@@ -51,15 +51,17 @@ function reportError(action: string, error: unknown): void {
     void vscode.window.showErrorMessage(message);
 }
 
-function sameSourceSettings(filePath: string, previous?: SdsFileBackendOptions, current?: SdsFileBackendOptions): boolean {
+function memberSignature(group: SdsRecordingGroup): string {
+    return JSON.stringify(group.files.map(file => process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file)));
+}
+
+function sameSourceSettings(filePath: string, group: SdsRecordingGroup, previous?: SdsFileBackendOptions, current?: SdsFileBackendOptions): boolean {
     const plain = (options?: SdsFileBackendOptions) => options && JSON.stringify({ ...options, streamNames: undefined });
     if (plain(previous) !== plain(current)) { return false; }
     const before = previous?.streamNames || new Set(), after = current?.streamNames || new Set();
     if (before.size === after.size && [...before].every(name => after.has(name))) { return true; }
-    return discoverSdsRecordingGroup(filePath).files.every(member => {
-        const prefix = path.basename(member).match(SDS_FILE_MATCHER)?.[1];
-        return prefix === undefined || before.has(prefix) === after.has(prefix);
-    });
+    const updated = discoverSdsRecordingGroup(filePath, after);
+    return group.identity === updated.identity && memberSignature(group) === memberSignature(updated);
 }
 
 export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, configManager: SdsioConfigManager,
@@ -70,33 +72,22 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
     const options = () => ({ enableScripts: true, localResourceRoots: [assets()] });
     let shuttingDown = false;
 
-    function groupViewKey(state: SystemAnalyzerRestoreState): string | undefined {
-        const group = sdsRecordingGroupKey(state.filePath);
+    function resolveRecording(state: SystemAnalyzerRestoreState) {
+        const config = state.configPath === undefined ? undefined : configManager.getConfig();
+        const sourceOptions = sdsProjectSourceOptions(state.filePath, config, state.configPath, state.live);
+        const group = discoverSdsRecordingGroup(state.filePath, sourceOptions?.streamNames);
         const configPath = state.configPath && (process.platform === 'win32' ? path.normalize(state.configPath).toLowerCase() : path.normalize(state.configPath));
-        return group === undefined ? undefined : JSON.stringify([group, state.live === true, configPath]);
-    }
-
-    function memberSignature(group: SdsRecordingGroup): string {
-        return JSON.stringify(group.files.map(file => process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file)));
+        const groupKey = SDS_FILE_MATCHER.test(path.basename(state.filePath))
+            ? JSON.stringify([group.identity, state.live === true, configPath]) : undefined;
+        return { group, groupKey, sourceOptions };
     }
 
     async function mount(panel: vscode.WebviewPanel, state: SystemAnalyzerRestoreState,
-        group?: SdsRecordingGroup): Promise<void> {
-        requireDesktop();
-        group ??= discoverSdsRecordingGroup(state.filePath);
-        const groupKey = groupViewKey(state), existing = groupKey && openGroups.get(groupKey);
-        if (existing && existing.panel !== panel) {
-            if (existing.members === memberSignature(group)) { panel.dispose(); existing.panel.reveal(); return; }
-            existing.panel.dispose();
-        }
-        if (state.configPath !== undefined && state.configPath !== configManager.getConfigFile()) {
-            throw new Error('The SDSIO configuration for this view is no longer active. Reopen the recording to use the current configuration.');
-        }
+        recording: ReturnType<typeof resolveRecording>): Promise<void> {
+        const { group, groupKey, sourceOptions } = recording;
         panel.webview.options = options();
         panel.title = `System Analyzer${state.live ? ' Live' : ''}: ${path.basename(state.filePath)}`;
         const modules = getViewModules();
-        const config = state.configPath === undefined ? undefined : configManager.getConfig();
-        const sourceOptions = sdsProjectSourceOptions(state.filePath, config, state.configPath, state.live);
         const backend = createFileSdsBackend(context.extensionPath, state.filePath, sourceOptions, group);
         if (groupKey !== undefined) { openGroups.set(groupKey, { panel, members: memberSignature(group) }); }
         let events: vscode.Disposable | undefined;
@@ -134,7 +125,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                 configChanged = configManager.onDidChangeConfig(() => {
                     const current = configManager.getConfig();
                     if (configManager.getConfigFile() === state.configPath &&
-                        sameSourceSettings(state.filePath, sourceOptions, sdsProjectSourceOptions(state.filePath, current, state.configPath, state.live))) {
+                        sameSourceSettings(state.filePath, group, sourceOptions, sdsProjectSourceOptions(state.filePath, current, state.configPath, state.live))) {
                         return;
                     }
                     panel.dispose();
@@ -221,8 +212,32 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
         }
     }
 
+    async function openRecording(state: SystemAnalyzerRestoreState, restored?: vscode.WebviewPanel): Promise<void> {
+        if (restored && state.configPath !== undefined && state.configPath !== configManager.getConfigFile()) {
+            throw new Error('The SDSIO configuration for this view is no longer active. Reopen the recording to use the current configuration.');
+        }
+        const recording = resolveRecording(state);
+        const { group, groupKey } = recording;
+        const existing = groupKey && openGroups.get(groupKey);
+        if (existing && existing.panel !== restored) {
+            if (existing.members === memberSignature(group)) {
+                restored?.dispose();
+                existing.panel.reveal();
+                return;
+            }
+            existing.panel.dispose();
+        }
+        const panel = restored ?? vscode.window.createWebviewPanel(viewType, 'System Analyzer', vscode.ViewColumn.Active,
+            { ...options(), retainContextWhenHidden: true });
+        try {
+            await mount(panel, state, recording);
+        } catch (error) {
+            if (!restored) { panel.dispose(); }
+            throw error;
+        }
+    }
+
     async function open(live?: true, argument?: unknown): Promise<void> {
-        let panel: vscode.WebviewPanel | undefined;
         try {
             requireDesktop();
             const supplied = typeof argument === 'string' ? { scheme: 'file', fsPath: argument } :
@@ -238,17 +253,8 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
             const configPath = configManager.getConfigFile();
             const state: SystemAnalyzerRestoreState = { version: 1, filePath: file.fsPath,
                 ...(configPath === undefined ? {} : { configPath }), ...(live && { live }) };
-            const group = discoverSdsRecordingGroup(file.fsPath);
-            const groupKey = groupViewKey(state), existing = groupKey && openGroups.get(groupKey);
-            if (existing) {
-                if (existing.members === memberSignature(group)) { existing.panel.reveal(); return; }
-                existing.panel.dispose();
-            }
-            panel = vscode.window.createWebviewPanel(viewType, 'System Analyzer', vscode.ViewColumn.Active,
-                { ...options(), retainContextWhenHidden: true });
-            await mount(panel, state, group);
+            await openRecording(state);
         } catch (error) {
-            panel?.dispose();
             reportError('Could not open System Analyzer', error);
         }
     }
@@ -259,7 +265,8 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                 try {
                     if (shuttingDown) { panel.dispose(); return; }
                     if (!isRestoreState(state)) { throw new Error('Invalid System Analyzer source descriptor.'); }
-                    await mount(panel, state);
+                    requireDesktop();
+                    await openRecording(state, panel);
                 } catch (error) {
                     panel.dispose();
                     reportError('Could not restore System Analyzer', error);

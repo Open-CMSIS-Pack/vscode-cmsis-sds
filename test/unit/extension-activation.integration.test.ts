@@ -340,7 +340,9 @@ describe('activate integration wiring', () => {
             };
         };
         createWebviewPanelMock.mockImplementation(makePanel);
-        configManagerMethods.getConfigFile.mockReturnValue(undefined);
+        const configPath = path.join(root, 'test.sdsio.yml');
+        configManagerMethods.getConfigFile.mockReturnValue(configPath);
+        configManagerMethods.getConfig.mockReturnValue({ workdir: root, streamNames: new Set(['accel', 'camera', 'audio', 'imu']) });
         const binding = { url: 'ws://127.0.0.1:12345/viewer', token: 'group-token', sourceId: 'group-source' };
         previewBackend.openView.mockResolvedValue(binding);
         previewBackend.onViewEvent.mockReturnValue({ dispose: vi.fn() });
@@ -359,7 +361,7 @@ describe('activate integration wiring', () => {
             expect(first.reveal).toHaveBeenCalledOnce();
             const restored = makePanel();
             const serializer = registerWebviewPanelSerializerMock.mock.calls.find(([type]) => type === 'arm-sds.systemAnalyzerPreview')![1];
-            await serializer.deserializeWebviewPanel(restored as never, { version: 1, filePath: path.join(root, 'audio.walk.sds') });
+            await serializer.deserializeWebviewPanel(restored as never, { version: 1, configPath, filePath: path.join(root, 'audio.walk.sds') });
             expect(restored.dispose).toHaveBeenCalledOnce();
             expect(createPreviewBackend).toHaveBeenCalledOnce();
             release(binding); await pending;
@@ -385,7 +387,19 @@ describe('activate integration wiring', () => {
             await open(path.join(root, 'accel.1.sds'));
             await open(path.join(root, 'camera.1.p.sds'));
             expect(createPreviewBackend).toHaveBeenCalledTimes(9);
-        } finally { release(binding); await extension.deactivate(); createWebviewPanelMock.mockReset(); fs.rmSync(root, { recursive: true, force: true }); }
+            await open(path.join(root, 'other.walk.sds'));
+            await open(path.join(root, 'unlisted.walk.sds'));
+            expect(createPreviewBackend).toHaveBeenCalledTimes(11);
+            expect(createPreviewBackend.mock.calls[9][3].files).toEqual([path.join(root, 'other.walk.sds')]);
+            expect(createWebviewPanelMock.mock.results[3].value.dispose).not.toHaveBeenCalled();
+        } finally {
+            release(binding);
+            await extension.deactivate();
+            configManagerMethods.getConfigFile.mockReturnValue(undefined);
+            configManagerMethods.getConfig.mockReset();
+            createWebviewPanelMock.mockReset();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it.each(['restored', 'live opened', 'live restored', 'invalid live mode', 'invalid state', 'stale config', 'invalid endpoint', 'disposed during startup', 'late authorization', 'worker exited',

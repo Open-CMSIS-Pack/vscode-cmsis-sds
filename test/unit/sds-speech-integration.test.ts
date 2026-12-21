@@ -74,7 +74,7 @@ describe('timed speech labels through SDS sources and portable captures', () => 
 
     it('remaps annotations and Info-lane bindings per recording-set member and retains focused labels', async () => {
         const { sources, directory, metadir } = fixture(['mic.session.0.sds', 'ear.session.0.p.sds']);
-        const options = resolveSdsRecordingSourceOptions(sources[0].filePath, { metadir, metadataPath: sources[0].metadataPath });
+        const options = resolveSdsRecordingSourceOptions(sources[0].filePath, { metadir, metadataPath: sources[0].metadataPath, streamNames: new Set(['mic', 'ear']) });
         expect(options).toMatchObject({ format: 'recording-set', sources: [{ metadir }, { metadir }] });
         // Explicit metadata for both members avoids dependence on their label-based naming convention.
         const source = await openSource({ format: 'recording-set', identity: directory, sources }, context());

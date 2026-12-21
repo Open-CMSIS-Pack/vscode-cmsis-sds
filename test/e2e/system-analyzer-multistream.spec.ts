@@ -5,12 +5,20 @@ import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sdsProjectSourceOptions } from '../../src/backend/sdsSourceOptions';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
 import { createReportService } from '../../src/backend/reportService';
 import { buildSystemAnalyzerHtml } from '../../src/viewer/systemAnalyzerHtml';
 
 const root = path.resolve(__dirname, '../..');
 const baseMembers = ['accel.capture.42.p.sds', 'accel.capture.42.sds', 'gyro.capture.42.sds', 'camera.capture.42.p.sds', 'unknown.capture.42.sds'];
+const streamNames = new Set(['accel', 'gyro', 'camera', 'unknown']);
+function project(directory: string, names = streamNames) {
+    return (file: string) => sdsProjectSourceOptions(file, { workdir: directory, streamNames: names });
+}
+function streamLabels(files: string[]) {
+    return [`accel (${files[0]})`, `accel (${files[1]})`, 'gyro', 'camera', 'unknown'];
+}
 interface Catalogue {
     sourceId: string;
     streams: Array<{ id: string; label: string }>;
@@ -47,14 +55,19 @@ function stream(catalogue: Catalogue, filename: string) {
 }
 
 for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, label: 'capture.42' }, { selected: 0, label: 'walk.session' }]) {
-    const members = baseMembers.map(filename => filename.replace('capture.42', scenario.label)), selected = members[scenario.selected];
+    const files = baseMembers.map(filename => filename.replace('capture.42', scenario.label));
+    const selected = files[scenario.selected], members = streamLabels(files);
     test(`normal open of ${selected} renders and inspects the same mixed recording group`, async ({ page }, info) => {
         test.setTimeout(30000);
-        const directory = info.outputPath('recording'), originals = await fixture(directory, members);
-        const backend = createFileSdsBackend(root, path.join(directory, selected));
+        const directory = info.outputPath('recording'), originals = await fixture(directory, files);
+        const open = (name: string) => {
+            const file = path.join(directory, name);
+            return createFileSdsBackend(root, file, project(directory)(file));
+        };
+        const backend = open(selected);
         const binding = await backend.openView();
         const catalogue = await backend.getCatalogue(binding.token) as Catalogue;
-        const peer = createFileSdsBackend(root, path.join(directory, selected === members[0] ? members[2] : members[0]));
+        const peer = open(selected === files[0] ? files[2] : files[0]);
         let html = '';
         const server = createServer((_request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(html); });
         server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -118,13 +131,37 @@ for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, lab
     });
 }
 
+test('A1a and A1b: the catalogue and export include only the selected recording set', async ({}, info) => {
+    const directory = info.outputPath('recording');
+    await fixture(directory);
+    const configured = project(directory, new Set(['accel', 'gyro', 'camera']));
+    const cases = [
+        { index: 2, options: configured, expected: streamLabels(baseMembers).slice(0, 4) },
+        { index: 4, options: configured, expected: [baseMembers[4]] },
+        { index: 2, options: undefined, expected: [baseMembers[2]] },
+    ];
+    for (const { index, options, expected } of cases) {
+        const file = path.join(directory, baseMembers[index]);
+        const backend = createFileSdsBackend(root, file, options?.(file));
+        try {
+            const binding = await backend.openView();
+            const catalogue = await backend.getCatalogue(binding.token) as Catalogue;
+            expect(catalogue.streams.map(item => item.label).sort()).toEqual([...expected].sort());
+            const capture = await backend.call('exportCapture', {}, binding.token) as Capture;
+            expect(capture.streams.map(item => item.id).sort()).toEqual(catalogue.streams.map(item => item.id).sort());
+        } finally {
+            await backend.dispose();
+        }
+    }
+});
+
 test('normal report export retains every grouped stream and renders alone offline', async ({ page, context }, info) => {
     test.setTimeout(30000);
-    const members = baseMembers;
+    const members = streamLabels(baseMembers);
     const directory = info.outputPath('recording'), originals = await fixture(directory);
     const output = info.outputPath('unrelated', 'report.html');
     await fs.mkdir(path.dirname(output), { recursive: true });
-    await createReportService(root).createReport({ recording: path.join(directory, members[2]), output });
+    await createReportService(root, undefined, project(directory)).createReport({ recording: path.join(directory, baseMembers[2]), output });
     for (const [filename, bytes] of originals) { expect(await fs.readFile(filename)).toEqual(bytes); await fs.unlink(filename); }
     for (const prefix of ['accel', 'gyro', 'camera']) await fs.unlink(path.join(directory, prefix + '.sds.yml'));
     const errors: string[] = [], network: string[] = [];
