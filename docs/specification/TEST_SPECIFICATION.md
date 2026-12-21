@@ -36,7 +36,7 @@ edits. Run the [packaged integration checks](#packaged-integration-checks) for r
 
 ## Packaged integration checks
 
-Run these checks on installed or exported artifacts in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks).
+Run these checks on installed or exported artifacts in addition to the [acceptance tests](#acceptance-tests) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks).
 
 | Area | Pass criteria |
 | --- | --- |
