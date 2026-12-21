@@ -6,7 +6,7 @@ The [SDS timeline profile](SDS_TIMELINE_PROFILE.md) defines how recordings map t
 
 ## Host, distribution and binding
 
-The [SDS Data view](SDS_VIEW_SPECIFICATION.md) opens a session for the selected recording set.
+The [SDS Data view](SDS_DATA_VIEW_SPECIFICATION.md) opens a session for a single stream or a recording set.
 Each session has independent playback and selection state.
 A session may access only its assigned data. Closing it ends access and cancels pending requests.
 
@@ -17,19 +17,17 @@ It must include all required assets and license notices.
 
 ## Recording sets and metadata
 
-Opening `<stream>.<label>[.p].sds` includes every recording with the same complete label
-in the same directory. Preserve dotted labels and leading zeros.
-Plain and playback files are distinct members of the same set.
-Open files outside this naming convention individually.
-
-Discover the set on each open or restore. Include unconfigured and hidden streams.
+On each open or restore, apply the [recording set rules](SDS_DATA_VIEW_SPECIFICATION.md#recording-set).
 Apply project settings only within the configured recording directory.
+When matching `<stream>.<label>[.p].sds`, preserve dotted labels and leading zeros.
+Treat matching plain and playback files as distinct members. Open files outside
+this naming convention individually.
 
 An explicit metadata file applies only to the selected recording.
 Otherwise, look for `<stream>.sds.yml` in this order:
 
-1. The matching subdirectory under `metadir`.
-2. The root of `metadir`.
+1. The matching subdirectory under `sdsio.metadir`.
+2. The root of `sdsio.metadir`.
 3. The recording directory.
 
 Keep the chosen metadata source until the recording reopens.
@@ -46,7 +44,7 @@ and [binary file format](https://github.com/ARM-software/SDS-Framework/blob/main
 | `*.sds.yml` | The backend reads the block layout, field types, timing, units and scaling. |
 | `*.sds` | The backend reads data blocks and decodes their payloads using the available metadata. |
 
-The backend reads these files without modifying them. The [Data view](SDS_VIEW_SPECIFICATION.md#viewer-configuration)
+The backend reads these files without modifying them. The [Data view](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration)
 defines when the host saves visibility selections or creates a tag file.
 Report missing explicit metadata, invalid definitions, malformed blocks and unsupported formats.
 Identify the affected stream and keep valid streams available.
@@ -101,7 +99,7 @@ Discard superseded results. Distinguish an empty result from a failed read.
 
 ## Portable reports
 
-Export the full recording set, including hidden streams and data outside the visible interval.
+Export all opened streams, including hidden streams and data outside the visible interval.
 Preserve timing, metadata, sample order and the inputs needed for analysis.
 Table exports use the selected signals and inclusive time bounds.
 
@@ -130,6 +128,8 @@ Report exceeded limits clearly. Never silently truncate data or exports.
 
 ## Acceptance
 
+- Verify that an unlisted stream opens alone without forming a recording set and is excluded from configured sets.
+- With no applicable YML node `sdsio.streams.name`, verify that only the requested file opens.
 - Open different members of the same set. Verify identical streams, timing and metadata.
 - Check empty blocks, missing metadata, gaps, live updates and malformed inputs.
 - Confirm that viewing and playback leave source files unchanged.
