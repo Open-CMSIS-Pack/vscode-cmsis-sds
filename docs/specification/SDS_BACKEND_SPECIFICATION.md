@@ -1,6 +1,7 @@
 # SDS backend specification
 
-The backend reads SDS recordings and supplies time-aligned data to CMSIS Timeline UI.
+The backend supplies time-aligned data from a single stream or recording set to CMSIS Timeline UI.
+Cross-recording comparison is outside the scope of this specification.
 The [backend interface][interface] defines the communication contract.
 The [SDS timeline profile](SDS_TIMELINE_PROFILE.md) defines how recordings map to signals and time slots.
 
@@ -120,20 +121,10 @@ Require explicit approval for assisted analysis and follow workspace privacy rul
 
 Report exceeded limits clearly. Never silently truncate data or exports.
 
-## Compatibility with the supplied specifications
-
-- The local reader can miss earlier cursor values after empty blocks or in audio gaps.
-- The extension infers angular velocity axes. Explicit project vector declarations are unsupported.
-- Cross-recording comparison is outside the current scope. See [Data view gaps](TODO.md#sds-data-view-gaps) for pending viewer features.
-
 ## Acceptance
 
-- Verify that an unlisted stream opens alone without forming a recording set and is excluded from configured sets.
-- With no applicable YML node `sdsio.streams.name`, verify that only the requested file opens.
-- Open different members of the same set. Verify identical streams, timing and metadata.
-- Check empty blocks, missing metadata, gaps, live updates and malformed inputs.
-- Confirm that viewing and playback leave source files unchanged.
-- Reopen an exported report offline. Compare inspection, media and analysis with the original session.
+The [test specification](TEST_SPECIFICATION.md) defines the acceptance
+tests, reference datasets and expected results for the SDS backend.
 
 [interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
 [capture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state

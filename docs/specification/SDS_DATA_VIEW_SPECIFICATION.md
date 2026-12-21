@@ -443,7 +443,5 @@ can still be correlated with other streams.
   [viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-and-viewer-api) and
   [backend interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md).
 
-See [integration status](TODO.md#sds-data-view-gaps) for differences in the current extension.
-
 [tag-files]: https://arm-software.github.io/SDS-Framework/main/yaml.html#sds-data-tag-files
 [streams]: https://arm-software.github.io/SDS-Framework/main/yaml.html#streams
