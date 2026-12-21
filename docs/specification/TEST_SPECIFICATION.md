@@ -12,9 +12,9 @@ All times below are in seconds. Interval ends are exclusive.
 | ID | Dataset | Reference values |
 | --- | --- | --- |
 | D1 | Numeric | Create `probe.1.sds` with two blocks at ticks 10 and 14. Each contains one little-endian `uint16_t` value, 3 and 9 respectively. Set tick and sample rates to 1,000 Hz in `probe.sds.yml`. |
-| D2 | [Mixed recording set](../../test/e2e/system-analyzer-multistream.spec.ts) | Use the five `capture.42` files and the three unrelated files. The playback and plain accelerometer readings are 11/12 and 31/32. The gyroscope reads 21/22. The RAW8 pixel is 77. The untyped payload is five bytes. |
+| D2 | [Mixed recording set](../../test/e2e/system-analyzer-multistream.spec.ts) | Use the five `capture.42` files and the three unrelated files. Configure `accel`, `gyro`, `camera` and `unknown` in `sdsio.streams`. The playback and plain accelerometer readings are 11/12 and 31/32. The gyroscope reads 21/22. The RAW8 pixel is 77. The untyped payload is five bytes. |
 | D3 | [Speech recording](../../test/speechFixture.ts) | The word alpha spans [2.125, 2.375). The word beta spans [2.500, 2.875). |
-| D4 | [Raw video](../../test/e2e/system-analyzer-baseline.spec.ts) | Four 2 × 1 RGB888 frames at 2 fps. Every pixel is RGB (250, 10, 20). |
+| D4 | [Raw video](../../test/e2e/system-analyzer-baseline.spec.ts) | Four 2 Ã— 1 RGB888 frames at 2 fps. Every pixel is RGB (250, 10, 20). |
 | D5 | Live and incomplete data | Start with D1. Append a block at tick 18 declaring two payload bytes. Write the low byte of value 12 first. Withhold the high byte until requested. |
 
 ## Acceptance tests
@@ -22,12 +22,14 @@ All times below are in seconds. Interval ends are exclusive.
 | ID | Action | Expected result |
 | --- | --- | --- |
 | A1 | Open D2 from the sidebar, file menu and Quick Open. Select different members. | One editor shows the same five streams. Exclude other labels and directories. Each stream has the values listed in D2. |
-| A2 | Inspect D1 at 0.013, then step forward and back. | The cursor reads 3 at tick 10. Next selects 9 at tick 14. Previous returns to tick 10. Each payload is two bytes. |
+| A1a | Remove `unknown` from the D2 configuration. Open the gyroscope, then open the unlisted stream. | The set excludes `unknown`. Opening `unknown` loads only that file. |
+| A1b | Open D2 without an applicable `sdsio.streams.name` entry. | Only the requested file opens. |
+| A2 | Set the D1 marker at 0.013, then step forward and back. | Inspection returns value 3 at tick 10. Next selects 9 at tick 14. Previous returns to tick 10. Each payload is two bytes. |
 | A3 | Open D2 without optional metadata for the untyped stream. Then explicitly configure a missing metadata file for one stream and reopen. | The untyped stream shows `data_size = 5`. The missing explicit file produces a diagnostic. Other streams remain usable. |
 | A4 | Open D5 in live mode. Pause after the first payload byte, then append the second. Repeat and end recording with the byte missing. | The first two blocks remain readable. Value 12 appears once at 0.018 only after completion. Finalizing the incomplete copy reports truncation. |
 | A5 | Play D3 and inspect D4 at 0.75 and 2.00. | Audio continues through the unlabelled pause. The second frame covers 0.75. No frame covers 2.00. |
 | A6 | Hide a configured stream and one value in D2. Close and reopen the editor. Restore both selections. | Only the matching `display` and `hide-values` settings change. Selections survive reopening. Restoring defaults removes the overrides. |
-| A7 | Open D1 without tags. Create an empty stream tag file. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The tag lane appears on creation. It shows the point and interval at the matching times. Existing files are preserved. |
+| A7 | Open D1 without tags. Choose **Add stream tag file** from the stream heading menu. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The stream tag lane appears in the matching panel on creation. It shows the point and interval at the matching times. Existing files are preserved. |
 | A8 | Export the D2 gyroscope table to CSV and TSV. Hide that stream, zoom in and export HTML. Open only the HTML offline. | Both tables contain readings 21 and 22 in order. All five streams remain available offline. Revealing the gyroscope restores both values without network requests. |
 | A9 | Open two independent recordings. Change the configuration for one editor during a read. | The affected editor closes and prompts for reopening. The other session remains usable. Late results do not appear in the new session. |
 
@@ -52,14 +54,14 @@ Run these checks on installed or exported artifacts in addition to the [acceptan
 
 ## Visual regression tests
 
-Use Chromium at 1024 × 768 CSS pixels, device scale factor 1 and 100% zoom.
+Use Chromium at 1024 Ã— 768 CSS pixels, device scale factor 1 and 100% zoom.
 Keep the browser version, fonts and platform fixed. Capture light and dark themes separately.
 Pause playback and wait for fonts, data and rendering to settle.
 
 | ID | Capture | Check |
 | --- | --- | --- |
 | V1 | D2 after Fit, then after narrowing the editor to 768 pixels | The control fills the editor. Headings remain legible. The ruler, cursor and stream lanes stay aligned. No duplicate toolbar appears. |
-| V2 | D1 with A7 tags and the cursor at tick 10 | The point, interval start and selected block align. The interval ends at tick 14. |
+| V2 | D1 with A7 tags and the marker at tick 10 | The point, interval start and selected block align. The interval ends at tick 14. |
 | V3 | D3 at 2.25 and 2.45, connected and offline | Alpha appears at the first time. Neither word covers the second. Word boundaries match D3 in both views. |
 | V4 | D4 paused at 0.75 | The preview preserves the 2:1 aspect ratio and red color. The selected frame matches the cursor. |
 

@@ -1,13 +1,13 @@
 # SDS backend specification
 
-The backend supplies time-aligned data from one recording set to CMSIS Timeline UI.
+The backend supplies time-aligned data from a single stream or recording set to CMSIS Timeline UI.
 Cross-recording comparison is outside the scope of this specification.
 The [backend interface][interface] defines the communication contract.
 The [SDS timeline profile](SDS_TIMELINE_PROFILE.md) defines how recordings map to signals and time slots.
 
 ## Host, distribution and binding
 
-The [SDS Data view](SDS_DATA_VIEW_SPECIFICATION.md) opens a session for the selected recording set.
+The [SDS Data view](SDS_DATA_VIEW_SPECIFICATION.md) opens a session for a single stream or a recording set.
 Each session has independent playback and selection state.
 A session may access only its assigned data. Closing it ends access and cancels pending requests.
 
@@ -18,19 +18,17 @@ It must include all required assets and license notices.
 
 ## Recording sets and metadata
 
-Opening `<stream>.<label>[.p].sds` includes every recording with the same complete label
-in the same directory. Preserve dotted labels and leading zeros.
-Plain and playback files are distinct members of the same set.
-Open files outside this naming convention individually.
-
-Discover the set on each open or restore. Include unconfigured and hidden streams.
+On each open or restore, apply the [recording set rules](SDS_DATA_VIEW_SPECIFICATION.md#recording-set).
 Apply project settings only within the configured recording directory.
+When matching `<stream>.<label>[.p].sds`, preserve dotted labels and leading zeros.
+Treat matching plain and playback files as distinct members. Open files outside
+this naming convention individually.
 
 An explicit metadata file applies only to the selected recording.
 Otherwise, look for `<stream>.sds.yml` in this order:
 
-1. The matching subdirectory under `metadir`.
-2. The root of `metadir`.
+1. The matching subdirectory under `sdsio.metadir`.
+2. The root of `sdsio.metadir`.
 3. The recording directory.
 
 Keep the chosen metadata source until the recording reopens.
@@ -102,7 +100,7 @@ Discard superseded results. Distinguish an empty result from a failed read.
 
 ## Portable reports
 
-Export the full recording set, including hidden streams and data outside the visible interval.
+Export all opened streams, including hidden streams and data outside the visible interval.
 Preserve timing, metadata, sample order and the inputs needed for analysis.
 Table exports use the selected signals and inclusive time bounds.
 
@@ -123,7 +121,7 @@ Require explicit approval for assisted analysis and follow workspace privacy rul
 
 Report exceeded limits clearly. Never silently truncate data or exports.
 
-## Verification
+## Acceptance
 
 The [test specification](TEST_SPECIFICATION.md) defines the acceptance
 tests, reference datasets and expected results for the SDS backend.
