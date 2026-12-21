@@ -1,0 +1,44 @@
+{
+  "upstreamCommit": "6113591e8f9a0e953f9b395e5cfe73c617c8a6cc",
+  "license": "Apache-2.0",
+  "originalSha256": {
+    "examples/integrations/viewer-report/offline-worker.js": "1a358d7731406b19802d733ac82872e799a374b9060d8efbaf1a68bcad91303c",
+    "examples/backends/viewer-backend/recording.js": "4ae31ed9178b74d523b0f27df967eb63e011c0aae94b21fdfb5a162e926c38e8",
+    "examples/backends/viewer-backend/pcm.js": "5ded5e378e2e564b7188418e30503da20fe7996de3793c07defa0063073c91f0",
+    "examples/backends/viewer-backend/filmstrip.js": "e3f0d4285c7fd3f7219abd653727d791a01669cdda913d371ac1bfcd5b6106ac",
+    "examples/backends/viewer-backend/comparison-inspection.js": "0b713f40f8837c047848ee10ce88d2d54d73b2172257208029c156f4e3b314c4",
+    "examples/backends/viewer-backend/playback.js": "416a8ae9f2cca1b95f8d6e735e55203d516112359ae5ed433a8b53ccd4e1cd46",
+    "examples/backends/viewer-backend/protocol.js": "a658c7b6a31efcef44bcc1b06d0fd7c4b611f5ad6c052dfaf8655cd728de17a2",
+    "examples/backends/viewer-backend/analysis.js": "f6ac9aefaa95cb59671bf5a2dd4e92c89daaa504c580f95b6e476c3f0b08a16a",
+    "examples/integrations/viewer-report/browser.js": "ef12aeafc6cf1f5f75329f19ca4caf137d23ed79d96399dad9020d48f0ddca82",
+    "examples/integrations/viewer-report/table.js": "314cda51c2b20b137f32b0e07987d016d584d0c47e5be9c4e59028adc026a03e",
+    "examples/integrations/viewer-report/index.js": "d08832ec6aaa381850930528ef9a263fc9cf36b469dbe5391f6921f1741bebd2",
+    "examples/integrations/view-modules.js": "9f20bb06087413e503512988ae039808a0bd555245a798126b6a03dfb1e3060d"
+  },
+  "adaptations": [
+    "Resolve shared events through cmsis-timeline-ui/ui-events.",
+    "Bound offline RPC and viewport admission, hold cancellation reservations until settlement, and validate assigned targets.",
+    "Preserve local-v1 SDS seconds, null ranges, block ownership, zero-size/header-only gaps, original cursor values, and clipped frame coverage.",
+    "Implement inspectPaging with original byte offsets, absolute record indices and the local decoded-value budget.",
+    "Provide scalar and luma original-sample analysis plus overflow-safe exact-observation statistics for local snapshots.",
+    "Keep local recording-set gaps, selection extents and exported range scopes specific to their streams.",
+    "Retain authorized stream range scopes and complete inspection fields when selected groups have no scalar graph signals.",
+    "Mount the original UI archive, restore its exported selection, interval, layers and cursor, embed registered custom views, and dispose on page exit.",
+    "Support exact time-slot lookup and full slot ranges, with Info lanes and original observation ticks retained in local captures.",
+    "Preserve timed speech interval endpoints and same-stream Info-lane annotations in focused reports; exclude infoOnly signals from numeric analysis, tables and evidence."
+  ],
+  "maintainedSha256": {
+    "examples/integrations/viewer-report/offline-worker.js": "fe50aa0a490b4d721226230de5639e3b3c0753ee280aeacc7d3296c69c48e40a",
+    "examples/backends/viewer-backend/recording.js": "fef43fedc3e8126abda3ae7eed956ffd4bcba9210c6d4c76f81d1389a940153f",
+    "examples/backends/viewer-backend/pcm.js": "5ded5e378e2e564b7188418e30503da20fe7996de3793c07defa0063073c91f0",
+    "examples/backends/viewer-backend/filmstrip.js": "e3f0d4285c7fd3f7219abd653727d791a01669cdda913d371ac1bfcd5b6106ac",
+    "examples/backends/viewer-backend/comparison-inspection.js": "0b713f40f8837c047848ee10ce88d2d54d73b2172257208029c156f4e3b314c4",
+    "examples/backends/viewer-backend/playback.js": "416a8ae9f2cca1b95f8d6e735e55203d516112359ae5ed433a8b53ccd4e1cd46",
+    "examples/backends/viewer-backend/protocol.js": "41361f13500ee9053cf3126d9f5bc083710cbf5abddf5a6b39813193e484afb0",
+    "examples/backends/viewer-backend/analysis.js": "f6ac9aefaa95cb59671bf5a2dd4e92c89daaa504c580f95b6e476c3f0b08a16a",
+    "examples/integrations/viewer-report/browser.js": "c83397b0ea612652fa48d2be9408ac03d42c18f3fe4dfe3d71ef69c6136a23b8",
+    "examples/integrations/viewer-report/table.js": "09c8198054caa39a60707897fd6b42d616e1e039c4eb58f5d9b1c07e02dc0649",
+    "examples/integrations/viewer-report/index.js": "5352da16bf5ff8bd6c4fab0e67737520b94a209c1d4266bd8a138e4a01db794c",
+    "examples/integrations/view-modules.js": "9f20bb06087413e503512988ae039808a0bd555245a798126b6a03dfb1e3060d"
+  }
+}

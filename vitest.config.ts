@@ -32,7 +32,7 @@ export default defineConfig({
             reporter: ['text', 'lcovonly', 'html'],
             reportOnFailure: true,
             include: ['src/**/*.{ts,tsx}'],
-            exclude: ['src/**/*.d.ts', 'src/webview/**', 'src/viewer/webview/**'],
+            exclude: ['src/**/*.d.ts'],
         },
     },
 });

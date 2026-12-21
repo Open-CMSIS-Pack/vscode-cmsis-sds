@@ -18,6 +18,8 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { GitHubReleaseAsset, GitHubWorkflowAsset, LocalFileAsset } from '@open-cmsis-pack/vsce-helper';
 import type { VsceTarget } from '@open-cmsis-pack/vsce-helper';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,6 +55,13 @@ async function fixture(target: VsceTarget, version = 'v3.2.0', missingServer = f
 }
 
 describe('SDS-Toolbox assets', () => {
+    it('starts the downloader with repository-relative file dependencies on Windows', () => {
+        const require = createRequire(import.meta.url);
+        const output = execFileSync(process.execPath, [require.resolve('tsx/cli'), path.resolve('scripts/download-tools.ts'), '--help'],
+            { cwd: process.cwd(), encoding: 'utf8' });
+        expect(output).toContain('--target');
+        expect(output).toContain('sdsio');
+    });
     it.each(targets)('maps %s to its native platform', (target, platform, extension) => {
         expect(toolboxPlatform(target)).toEqual({ directory: `sds-toolbox-${platform}`, extension });
         const pattern = toolboxNightlyPattern(target);

@@ -61,6 +61,7 @@ vi.mock('vscode', () => {
     return {
         commands: {
             registerCommand: commandMockState.registerCommandMock,
+            executeCommand: vi.fn(async () => undefined),
         },
         Task: class {
             constructor(
@@ -118,14 +119,6 @@ vi.mock('../../src/providers/sdsExplorerProvider', () => {
     };
 });
 
-vi.mock('../../src/viewer/sdsViewerPanel', () => ({
-    SdsViewerPanel: { createOrShow: vi.fn() },
-}));
-
-vi.mock('../../src/viewer/sdsMediaViewerPanel', () => ({
-    SdsMediaViewerPanel: { createOrShow: vi.fn() },
-}));
-
 vi.mock('../../src/sds', () => ({
     decodeAllRecords: vi.fn(),
     exportToCsv: vi.fn(),
@@ -136,8 +129,6 @@ vi.mock('../../src/sds', () => ({
 
 import * as vscode from 'vscode';
 import { SdsTreeItem } from '../../src/providers/sdsExplorerProvider';
-import { SdsViewerPanel } from '../../src/viewer/sdsViewerPanel';
-import { SdsMediaViewerPanel } from '../../src/viewer/sdsMediaViewerPanel';
 import {
     decodeAllRecords,
     exportToCsv,
@@ -159,7 +150,7 @@ function registerCommands() {
         refresh: vi.fn(),
         refreshFiles: vi.fn(),
     };
-    const configManager = {};
+    const configManager = { getConfig: vi.fn(), getConfigFile: vi.fn() };
 
     registerSdsFileCommands({
         context: context as never,
@@ -203,8 +194,8 @@ describe('registerSdsFileCommands', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(os.platform).mockReset();
-        vi.mocked(SdsViewerPanel.createOrShow).mockReset();
-        vi.mocked(SdsMediaViewerPanel.createOrShow).mockReset();
+        vi.mocked(vscode.commands.executeCommand).mockReset();
+        vi.mocked(vscode.commands.executeCommand).mockResolvedValue(undefined);
         resetVscodeMockDefaults();
         vi.mocked(vscode.workspace.findFiles).mockReset();
         vi.mocked(vscode.workspace.findFiles).mockResolvedValue([]);
@@ -252,8 +243,8 @@ describe('registerSdsFileCommands', () => {
         expect(context.subscriptions.every((subscription) => typeof subscription.dispose === 'function')).toBe(true);
     });
 
-    it('opens the waveform viewer from a tree item or a selected file', async () => {
-        const { configManager } = registerCommands();
+    it('routes the numeric viewer alias to System Analyzer from a tree item or selected file', async () => {
+        registerCommands();
         const command = getCommand('arm-sds.openViewer');
         const selected = vscode.Uri.file(path.join(tmpDir, 'selected.0.sds'));
 
@@ -261,8 +252,8 @@ describe('registerSdsFileCommands', () => {
         vi.mocked(vscode.window.showOpenDialog).mockResolvedValueOnce([selected]);
         await command();
 
-        expect(SdsViewerPanel.createOrShow).toHaveBeenNthCalledWith(1, vscode.Uri.file('/extension'), path.join(tmpDir, 'tree.0.sds'), configManager);
-        expect(SdsViewerPanel.createOrShow).toHaveBeenNthCalledWith(2, vscode.Uri.file('/extension'), selected.fsPath, configManager);
+        expect(vscode.commands.executeCommand).toHaveBeenNthCalledWith(1, 'arm-sds.openSystemAnalyzerPreview', path.join(tmpDir, 'tree.0.sds'));
+        expect(vscode.commands.executeCommand).toHaveBeenNthCalledWith(2, 'arm-sds.openSystemAnalyzerPreview', selected.fsPath);
         expect(vscode.window.showOpenDialog).toHaveBeenCalledWith({
             canSelectMany: false,
             filters: { 'SDS files': ['sds'] },
@@ -270,16 +261,16 @@ describe('registerSdsFileCommands', () => {
         });
     });
 
-    it('does not open the waveform viewer when selection is cancelled and reports viewer errors', async () => {
+    it('does not invoke System Analyzer when selection is cancelled and reports command errors', async () => {
         registerCommands();
         const command = getCommand('arm-sds.openViewer');
         vi.mocked(vscode.window.showOpenDialog).mockResolvedValueOnce(undefined);
 
         await command({});
 
-        expect(SdsViewerPanel.createOrShow).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
 
-        vi.mocked(SdsViewerPanel.createOrShow).mockImplementationOnce(() => {
+        vi.mocked(vscode.commands.executeCommand).mockImplementationOnce(() => {
             throw new Error('viewer exploded');
         });
 
@@ -328,6 +319,58 @@ describe('registerSdsFileCommands', () => {
         expect(fs.readFileSync(metadataPath, 'utf-8')).toBe('existing: true\n');
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(metadataPath);
         expect(vscode.window.showTextDocument).toHaveBeenCalledWith({ uri: metadataPath });
+    });
+
+    it.each([
+        ['ToF.0.sds', 'Metadata/ToF.sds.yml'],
+        ['run/ToF.walk.0.p.sds', 'Metadata/run/ToF.sds.yml'],
+        ['run/ToF.0.sds', 'Metadata/ToF.sds.yml'],
+        ['run/ToF.0.sds', 'Recordings/run/ToF.sds.yml'],
+    ])('edits and exports %s using %s', async (recording, expected) => {
+        const { configManager } = registerCommands();
+        const workdir = path.join(tmpDir, 'Recordings');
+        const metadir = path.join(tmpDir, 'Metadata');
+        configManager.getConfig.mockReturnValue({ workdir, metadir, streamNames: new Set(['ToF']) });
+        const filePath = path.join(workdir, recording);
+        const metadata = path.join(tmpDir, expected);
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.mkdirSync(path.dirname(metadata), { recursive: true });
+        fs.writeFileSync(metadata, 'original');
+        if (expected.startsWith('Metadata/run/')) {
+            fs.writeFileSync(path.join(metadir, 'ToF.sds.yml'), 'root');
+            fs.writeFileSync(path.join(path.dirname(filePath), 'ToF.sds.yml'), 'adjacent');
+        }
+        const adjacent = path.join(path.dirname(filePath), 'ToF.sds.yml');
+        const hadAdjacentFile = fs.existsSync(adjacent);
+        const csv = path.join(tmpDir, 'ToF.csv');
+        vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(csv));
+        vi.mocked(parseMetadataFile).mockReturnValueOnce({ sds: { content: [] } } as never);
+        vi.mocked(decodeAllRecords).mockReturnValueOnce([]);
+
+        await getCommand('arm-sds.exportCsv')({ filePath });
+        await getCommand('arm-sds.createMetadata')({ filePath });
+
+        expect(parseMetadataFile).toHaveBeenCalledWith(metadata, expect.objectContaining({ sdsFilePath: filePath }));
+        expect(exportToCsv).toHaveBeenCalledWith([], [], csv, true);
+        expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(metadata);
+        expect(fs.readFileSync(metadata, 'utf8')).toBe('original');
+        expect(fs.existsSync(adjacent)).toBe(hadAdjacentFile);
+    });
+
+    it('creates missing metadata under metadir only for recordings inside the project', async () => {
+        const { configManager } = registerCommands();
+        const workdir = path.join(tmpDir, 'Recordings');
+        const metadir = path.join(tmpDir, 'Metadata');
+        configManager.getConfig.mockReturnValue({ workdir, metadir, streamNames: new Set(['ToF']) });
+        const recording = path.join(workdir, 'run', 'ToF.0.p.sds');
+        fs.mkdirSync(path.dirname(recording), { recursive: true });
+        await getCommand('arm-sds.exportCsv')(recording);
+        expect(fs.existsSync(metadir)).toBe(false);
+        await getCommand('arm-sds.createMetadata')(recording);
+        expect(fs.readFileSync(path.join(metadir, 'run', 'ToF.sds.yml'), 'utf8')).toContain('name: ToF');
+        expect(fs.existsSync(path.join(workdir, 'run', 'ToF.sds.yml'))).toBe(false);
+        await getCommand('arm-sds.createMetadata')(path.join(tmpDir, 'Other.0.sds'));
+        expect(fs.existsSync(path.join(tmpDir, 'Other.sds.yml'))).toBe(true);
     });
 
     it('reports invalid metadata paths and write failures', async () => {
@@ -479,8 +522,8 @@ describe('registerSdsFileCommands', () => {
         expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('Failed to delete:'));
     });
 
-    it('opens the media viewer and quick-opens a picked SDS file', async () => {
-        const { configManager } = registerCommands();
+    it('routes the media viewer alias and quick-open selection to System Analyzer', async () => {
+        registerCommands();
         const mediaPath = path.join(tmpDir, 'image.0.sds');
         const quickPath = path.join(tmpDir, 'quick.0.sds');
         vi.mocked(vscode.workspace.findFiles).mockResolvedValueOnce([vscode.Uri.file(quickPath)]);
@@ -491,12 +534,12 @@ describe('registerSdsFileCommands', () => {
         await getCommand('arm-sds.openMediaViewer')(new SdsTreeItem('image', 'sdsFile', mediaPath, vscode.TreeItemCollapsibleState.None));
         await getCommand('arm-sds.quickOpen')();
 
-        expect(SdsMediaViewerPanel.createOrShow).toHaveBeenCalledWith(vscode.Uri.file('/extension'), mediaPath, configManager);
-        expect(SdsViewerPanel.createOrShow).toHaveBeenCalledWith(vscode.Uri.file('/extension'), quickPath, configManager);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledWith('arm-sds.openSystemAnalyzerPreview', mediaPath);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledWith('arm-sds.openSystemAnalyzerPreview', quickPath);
     });
 
-    it('opens the media viewer from selection, returns on cancel, and reports viewer errors', async () => {
-        const { configManager } = registerCommands();
+    it('routes the media alias selection to System Analyzer, returns on cancel, and reports command errors', async () => {
+        registerCommands();
         const selected = vscode.Uri.file(path.join(tmpDir, 'selected-media.0.sds'));
         const command = getCommand('arm-sds.openMediaViewer');
         vi.mocked(vscode.window.showOpenDialog)
@@ -506,16 +549,16 @@ describe('registerSdsFileCommands', () => {
         await command();
         await command();
 
-        expect(SdsMediaViewerPanel.createOrShow).toHaveBeenCalledWith(vscode.Uri.file('/extension'), selected.fsPath, configManager);
-        expect(SdsMediaViewerPanel.createOrShow).toHaveBeenCalledTimes(1);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledWith('arm-sds.openSystemAnalyzerPreview', selected.fsPath);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(1);
 
-        vi.mocked(SdsMediaViewerPanel.createOrShow).mockImplementationOnce(() => {
+        vi.mocked(vscode.commands.executeCommand).mockImplementationOnce(() => {
             throw new Error('media exploded');
         });
 
         await command(path.join(tmpDir, 'bad-media.0.sds'));
 
-        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Failed to open media viewer: media exploded');
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Failed to open System Analyzer: media exploded');
     });
 
     it('shows an information message when quick open has no SDS files', async () => {
@@ -540,7 +583,7 @@ describe('registerSdsFileCommands', () => {
         await command();
         await command();
 
-        expect(SdsViewerPanel.createOrShow).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
         expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Quick open failed: find failed');
     });
 

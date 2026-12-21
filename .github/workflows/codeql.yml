@@ -57,6 +57,9 @@ jobs:
           registry-url: https://npm.pkg.github.com
           package-manager-cache: false
 
+      - name: Download pinned Timeline UI
+        run: node scripts/fetch-timeline-ui.mjs
+
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -1,5 +1,20 @@
 # Change Log
 
+## Unreleased
+
+- Fixed metadata editing and CSV export ignoring the active SDSIO configuration's `metadir` when recordings and metadata are stored separately (#286).
+
+- Opening an SDS channel now loads every sibling with the same recording label as a channel group in System Analyzer, including `.p.sds` files.
+
+- Replaced deprecated data/media viewers with System Analyzer for every SDS sidebar, file-menu and Quick Open path in the POC; removed their UI settings, React/Ant Design runtime and bundles.
+- The extension uses cmsis-timeline-ui 0.2.0. Channel discovery and grouped data access are implemented by the host and backend.
+- Added standalone offline HTML/report generation, a local report API, full-recording snapshots, and a standalone embedding example.
+- Added desktop remote endpoint forwarding with credential-free restoration and restricted CSP.
+- Detect changed static recordings/metadata before returning stale indexed data; report live source errors and recovery in Arm SDS diagnostics.
+- Validate runtime artifacts, the original UI archive and lockfile hashes and package contents before packaging; exclude local chat diagnostics and development scratch files.
+
+- Bound System Analyzer worker startup to ten seconds, terminate failed workers, and allow retry after startup failure.
+
 ## 0.13.0
 
 - Added a user-level SDSIO monitor port setting with automatic fallback to an OS-assigned port when the preferred port is unavailable.

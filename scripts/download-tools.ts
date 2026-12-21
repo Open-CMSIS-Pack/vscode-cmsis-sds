@@ -20,6 +20,10 @@ import { Downloadable, Downloader } from '@open-cmsis-pack/vsce-helper';
 import { toolboxReleaseAsset, toolboxWorkflowAsset } from './sds-toolbox.js';
 import { PackageJson } from 'type-fest';
 import process from 'node:process';
+import { readFile } from 'node:fs/promises';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+import path from 'node:path';
 
 type CmsisPackageJson = PackageJson & {
     cmsis: {
@@ -27,6 +31,10 @@ type CmsisPackageJson = PackageJson & {
         sdsioNightly?: string;
     };
 };
+
+// The helper's getPackageJson rewrites file: dependencies before JSON parsing,
+// producing invalid unescaped Windows paths. Tool selection needs no rebasing.
+const packageJson: CmsisPackageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 function splitGitReference(reference: string, owner: string, repo: string) {
     if (reference.includes('@')) {
@@ -42,8 +50,7 @@ function splitGitReference(reference: string, owner: string, repo: string) {
 const sdsio: Downloadable = new Downloadable(
     'SDS-Toolbox', '',
     async (target) => {
-        const json = await downloader.getPackageJson<CmsisPackageJson>();
-        const reqVersion = json?.cmsis?.sdsio;
+        const reqVersion = packageJson.cmsis?.sdsio;
         if (reqVersion === undefined) {
             console.warn('No SDSIO version specified in package.json');
             return undefined;
@@ -58,8 +65,7 @@ const sdsio: Downloadable = new Downloadable(
 const sdsioNightly: Downloadable = new Downloadable(
     'SDS-Toolbox', '',
     async (target) => {
-        const json = await downloader.getPackageJson<CmsisPackageJson>();
-        const workflow = json?.cmsis?.sdsioNightly;
+        const workflow = packageJson.cmsis?.sdsioNightly;
         if (workflow === undefined) {
             console.warn('No SDSIO \'Nightly\' workflow specified in package.json (<repo>@<workflowname>)');
             return undefined;
@@ -79,5 +85,5 @@ const downloader = new Downloader({
 });
 
 await downloader
-    .withCacheDir(await downloader.defaultCacheDir())
+    .withCacheDir(path.join((await promisify(exec)('npm config get cache')).stdout.trim(), '_cacache'))
     .run();

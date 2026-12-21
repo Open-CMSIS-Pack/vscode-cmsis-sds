@@ -46,6 +46,7 @@ import {
     decodeAudioBlock,
     parseSdsRecordIterator,
     indexSdsRecords,
+    scanSdsRecordIndex,
     getSdsFileStats,
     writeSdsFile,
     encodeRecords,
@@ -583,6 +584,32 @@ describe('media decoding helpers', () => {
 });
 
 describe('streaming parser helpers', () => {
+    it('resumes from the last complete record as an incomplete append becomes readable', () => {
+        const filePath = path.join(tmpDir, 'growing.0.p.sds');
+        writeSdsFile(filePath, [{ timestamp: 1, dataSize: 1, data: Buffer.from([9]) }]);
+        const tail = Buffer.alloc(10);
+        tail.writeUInt32LE(20, 0);
+        tail.writeUInt32LE(2, 4);
+        const fd = fs.openSync(filePath, 'r');
+        try {
+            fs.appendFileSync(filePath, tail.subarray(0, 3));
+            const first = scanSdsRecordIndex(fd);
+            expect(first).toEqual({
+                records: [{ recordIndex: 0, timestamp: 1, dataSize: 1, dataOffset: 8 }],
+                next: { offset: 9, recordIndex: 1 }, pendingTail: { kind: 'header', available: 3, required: 8 },
+            });
+            fs.appendFileSync(filePath, tail.subarray(3, 9));
+            expect(scanSdsRecordIndex(fd, first.next)).toEqual({
+                records: [], next: first.next, pendingTail: { kind: 'payload', available: 1, required: 2 },
+            });
+            fs.appendFileSync(filePath, tail.subarray(9));
+            expect(scanSdsRecordIndex(fd, first.next)).toEqual({
+                records: [{ recordIndex: 1, timestamp: 20, dataSize: 2, dataOffset: 17 }],
+                next: { offset: 19, recordIndex: 2 },
+            });
+        } finally { fs.closeSync(fd); }
+    });
+
     it('iterates records without loading the whole file and builds an index', () => {
         const records = [
             { timestamp: 10, dataSize: 2, data: Buffer.from([1, 2]) },
