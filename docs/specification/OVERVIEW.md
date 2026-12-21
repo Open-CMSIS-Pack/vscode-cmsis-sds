@@ -6,8 +6,8 @@
 
 | Topic | Description |
 | --- | --- |
-| 📄 [SDS Data view design](SDS_VIEW_SPECIFICATION.md) | Defines the editor, timeline controls, diagnostics and export behavior. |
-| 📄 [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Defines which stream and value selections persist in the SDSIO configuration. |
+| 📄 [SDS Data view design](SDS_DATA_VIEW_SPECIFICATION.md) | Defines the view layout, timeline controls, diagnostics and export behavior. |
+| 📄 [Viewer configuration](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration) | Defines how stream and value selections persist. |
 | 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings and supplies data to the timeline. |
 | 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Maps decoded SDS data to Timeline UI signals, time slots and inspection results. |
 

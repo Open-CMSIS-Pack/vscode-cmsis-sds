@@ -2,23 +2,28 @@
 
 See the [specification map](OVERVIEW.md#which-specification-to-use) for the shared viewer and protocol, and [package provenance](../system-analyzer-provenance.json) for the installed release.
 
-The [SDS Data view specification](SDS_VIEW_SPECIFICATION.md) defines the required viewer behavior.
+The [SDS Data view specification](SDS_DATA_VIEW_SPECIFICATION.md) defines the required viewer behavior.
 The [backend specification](SDS_BACKEND_SPECIFICATION.md) defines file handling and timing.
 
 ## SDS Data view gaps
 
 | Requirement | Current behavior and remaining work |
 | --- | --- |
-| [Viewer configuration](SDS_VIEW_SPECIFICATION.md#viewer-configuration) | Visibility changes last only for the session. Save and restore `display: hide` and `hide-values` for configured streams. Preserve unrelated settings and keep unconfigured streams available. |
-| [Data tag lane](SDS_VIEW_SPECIFICATION.md#data-tag-lane) | Tag files are not yet loaded or created. Support recording and stream tags, including empty files, and expose **Add Data Tag File**. |
-| [Diagnostic indication](SDS_VIEW_SPECIFICATION.md#diagnostic-indication) | The extension reports diagnostics in the Arm SDS output channel. Complete the in-view indicators, corrective guidance, cross-stream checks and tag class validation. |
+| [View layout](SDS_DATA_VIEW_SPECIFICATION.md#overall-screen-layout) | Remove the in-view status bar. Move warnings to the toolbar, time readouts to the ruler and the recording label to the tab. Use VS Code progress indicators and notifications. |
+| [Separate image window](SDS_DATA_VIEW_SPECIFICATION.md#separate-image-window) | The extension rejects `openMedia`. Open the full-resolution image on thumbnail click and keep it synchronized with the marker. |
+| [Stream heading menu](SDS_DATA_VIEW_SPECIFICATION.md#stream-heading-menu) | Add the **Recording set** checkbox and **Add stream tag file** command to each stream heading. |
+| [Recording set](SDS_DATA_VIEW_SPECIFICATION.md#recording-set) | Discovery currently groups files by directory and label alone. Restrict related files to configured streams and test standalone opening. |
+| [View lifecycle](SDS_DATA_VIEW_SPECIFICATION.md#view-lifecycle) | The extension currently closes only affected views and also reacts to stream name changes. Apply the specified close-all behavior. |
+| [Viewer configuration](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration) | Visibility changes last only for the session. Save and restore the YML nodes `sdsio.streams.display` and `sdsio.streams.hide-values`. Preserve unrelated settings. |
+| [Grid lines](SDS_DATA_VIEW_SPECIFICATION.md#grid-lines) | Verify right-hand label placement and the 50 px minimum spacing. Remove the separate Info lane while retaining block navigation and speech prompts. |
+| [Data tag lanes](SDS_DATA_VIEW_SPECIFICATION.md#data-tag-lanes) | Tag files are not yet loaded or created. Show global and stream lanes independently when their files exist, including empty tag lists, and use the toolbar **Add Data Tag File** button only for the global file. |
+| [Diagnostic indication](SDS_DATA_VIEW_SPECIFICATION.md#diagnostic-indication) | The extension reports diagnostics in the Arm SDS output channel. Complete the in-view indicators, corrective guidance, cross-stream checks and tag class validation. |
 
 ## Implemented topics
 
 | Topic | Implementation and evidence |
 | --- | --- |
 | POC cutover | All numeric and media recordings in the SDS Data view open System Analyzer. File-menu and Quick Open commands use the same path; former viewer command IDs forward for compatibility. Deprecated panel implementations, webview messaging, React/Ant Design UI, settings and bundles are removed. Activation/file/explorer regression tests cover every route and retained services. |
-| Recording sets | Opening a channel discovers same-directory members with the same complete label, including ordinary recordings and files recorded during playback. The shared catalogue presents a channel group per member. Fit, navigation, per-stream inspection, live updates and offline capture use that set. |
 | U1 playback and live lifecycle | The backend supplies original PCM, clipped playback, gaps, seeking, live catalogue changes and source retirement. The shared UI uses the interval selected when playback starts. |
 | U2 presentation/action ownership | The shared UI renders signal lanes, audio and filmstrips. Desktop file actions go through the host. Production requirements for inline focus, native-action gating and in-panel video remain open. |
 | U3 / R1 connection and state | Authenticated WebSocket carries data and UI events. Presentation choices remain session-only; restore state contains only version, source/configuration paths and live mode. Reconnect creates a new session; disposal revokes the binding. Endpoint forwarding and strict CSP are tested in the browser/host contract. Installed environment acceptance is listed separately below. |
