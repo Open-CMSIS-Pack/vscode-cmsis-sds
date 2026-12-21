@@ -1,0 +1,8 @@
+sdsio:
+  interface:
+    usb:
+  workdir: ./Recordings
+  metadir: ./Metadata
+  streams:
+    - name: ToF
+      view: signal
