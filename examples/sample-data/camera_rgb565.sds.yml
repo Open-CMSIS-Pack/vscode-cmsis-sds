@@ -1,0 +1,9 @@
+sds:
+  name: camera_rgb565
+  description: RGB565 test pattern
+  sample-frequency: 1
+  content:
+    - image:
+        pixel_format: RGB565
+        width: 128
+        height: 96

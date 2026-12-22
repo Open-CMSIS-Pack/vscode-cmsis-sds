@@ -1,0 +1,7 @@
+sds:
+  name: single_record
+  description: Recording with exactly one record
+  sample-frequency: 100
+  content:
+    - value: value
+      type: float

@@ -1,0 +1,9 @@
+sds:
+  name: camera_raw8
+  description: RAW8 grayscale test pattern
+  sample-frequency: 2
+  content:
+    - image:
+        pixel_format: RAW8
+        width: 128
+        height: 96

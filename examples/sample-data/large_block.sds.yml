@@ -1,0 +1,6 @@
+sds:
+  name: large_block
+  description: Large payload records (1 KB each)
+  content:
+    - value: payload
+      type: uint8_t
