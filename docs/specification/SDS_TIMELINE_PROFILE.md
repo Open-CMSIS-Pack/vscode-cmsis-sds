@@ -22,7 +22,7 @@ source and its local scope `1`. Clients treat IDs as opaque.
 | No optional metadata | XyGraph (1), `data_size` in bytes at block time. |
 | PCM | One XyGraph (1) per channel, starting with `audio:0` labelled **Channel 1**. Playback uses the original PCM. |
 | Image or raw video | One Filmstrip (4) signal, `image`. Supply format, width, height, frame intervals and previews. |
-| [Speech prompts](SDS_BACKEND_SPECIFICATION.md#speech-prompts) | **Spoken words**, `info:speech-prompts`, Slices (3). Keep `infoOnly:true`. Exclude from tree leaves, analysis and table exports. |
+| [Speech prompts](SDS_BACKEND_SPECIFICATION.md#speech-prompts) | **Spoken words**, `info:speech-prompts`, Slices (3). Keep `infoOnly:true`. Exclude from tree leaves and analysis. |
 
 Scalar and PCM signals provide scalar analysis samples. Images provide luma. Include the content
 sample rate or video frame rate when available. For scalar fields named X, Y and Z (case-insensitive)
@@ -67,11 +67,7 @@ scalar observation without changing the block selection.
 Keep the original tick, payload size and byte offset on the block.
 See [query semantics](SDS_BACKEND_SPECIFICATION.md#session-and-adapter-interface) for paging and media.
 
-Preserve catalogue IDs, scopes, speech prompts and block intervals in [portable captures](SDS_BACKEND_SPECIFICATION.md#portable-reports).
-Store YAML in `stream.sdsMetadata`, non-audio bytes in `block.sdsPayloadBase64`, and PCM as WAV
-with its frame period. Keep prompt samples as `{kind:"interval",time,end,display}` with the original word.
-Silence leaves a gap between words without interrupting audio slots.
+Preserve the original words and their time intervals. Gaps between words do not interrupt audio slots.
 
-Verify [group routing and ranges](../../test/unit/sds-set-source.test.ts),
-[speech intervals offline](../../test/unit/sds-speech-integration.test.ts) and
-[capture fidelity](../../test/unit/sds-export-capture.test.ts).
+Verify [group routing and ranges](../../test/unit/sds-set-source.test.ts) and
+[speech intervals](../../test/unit/sds-speech-integration.test.ts).

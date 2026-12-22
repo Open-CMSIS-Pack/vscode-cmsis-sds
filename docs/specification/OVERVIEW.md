@@ -43,9 +43,9 @@ flowchart TB
 
 | Topic | Description |
 | --- | --- |
-| 📄 [SDS Data view design](SDS_DATA_VIEW_SPECIFICATION.md) | Defines the view layout, timeline controls, diagnostics and export behavior. |
+| 📄 [SDS Data view design](SDS_DATA_VIEW_SPECIFICATION.md) | Defines the view layout, timeline controls and VS Code integration. |
 | 📄 [Viewer configuration](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration) | Defines how stream and value selections persist. |
-| 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings and supplies data to the timeline. |
+| 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings, supplies timeline data and exports CSV and TSV files. |
 | 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Maps decoded SDS data to Timeline UI signals, time slots and inspection results. |
 | 📄 [Test specification](TEST_SPECIFICATION.md) | Defines reference datasets, acceptance tests, expected results, visual checks and performance criteria. |
 
