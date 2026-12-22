@@ -31,7 +31,8 @@ const observePreviewDiagnostics = vi.hoisted(() => vi.fn(() => ({ dispose: vi.fn
 vi.mock('../../src/backend/systemAnalyzer', () => ({ createFileSdsBackend: createPreviewBackend, observeSdsDiagnostics: observePreviewDiagnostics }));
 const writePreviewReport = vi.hoisted(() => vi.fn());
 const writePreviewTable = vi.hoisted(() => vi.fn());
-vi.mock('../../src/backend/reportService', () => ({ writeSystemAnalyzerReport: writePreviewReport, writeSystemAnalyzerTable: writePreviewTable,
+vi.mock('../../src/commands/sdsConvert', () => ({ exportSdsTable: writePreviewTable, exportSdsCsv: vi.fn() }));
+vi.mock('../../src/backend/reportService', () => ({ writeSystemAnalyzerReport: writePreviewReport,
     createReportService: () => ({ createReport: vi.fn(), dispose: vi.fn() }) }));
 const executeCommandMock = vi.fn<(id: string, ...args: unknown[]) => Promise<unknown>>(async () => undefined);
 const registerCommandMock = vi.fn((_id: string, callback: (...args: unknown[]) => unknown) => callback);
@@ -571,7 +572,7 @@ describe('activate integration wiring', () => {
             } else {
                 expect(previewBackend.call).toHaveBeenCalledWith('exportCapture', {}, 'report-token', { signal: expect.any(AbortSignal) });
                 if (format === 'csv' || format === 'tsv') {
-                    expect(writePreviewTable).toHaveBeenCalledWith(root, output, capture, format, state, expect.any(AbortSignal));
+                    expect(writePreviewTable).toHaveBeenCalledWith(root, output, capture, format, state, [filePath], expect.any(AbortSignal));
                     expect(writePreviewReport).not.toHaveBeenCalled();
                 } else {
                     expect(writePreviewReport).toHaveBeenCalledWith(root, output, capture,

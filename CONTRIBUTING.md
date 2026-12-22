@@ -109,18 +109,13 @@ Run `npm run compile` and `npm run test:e2e` in the extension checkout.
 Remove the override to return to the pinned package. Production builds,
 including the current F5 `npm: build` task, always use the pinned release.
 
-For [SDS PR #309](https://github.com/Open-CMSIS-Pack/vscode-cmsis-sds/pull/309),
-only the browser tests use the [pinned Timeline UI PR #16 commit](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/commit/ffb3e626017f17987a4a32f100b5cfc7f92ac1bd).
-To reproduce CI, check out that commit in the Timeline UI repository, run
-`npm ci --omit=dev --ignore-scripts` and `npm run build`, then point
-`CMSIS_TIMELINE_UI_DIR` at its `packages/viewer-ui` directory as above.
-Before merging, publish a compatible UI release, update the provenance
-and lockfile, and remove the PR-specific workflow steps.
+CI runs browser tests against the same pinned release as production. It compares the
+viewer script and stylesheet with the installed package after the tests.
 
 ### Recording layout screenshots
 
 Run `npm run test:e2e -- system-analyzer-blocks system-analyzer-multistream system-analyzer-speech`
-with the coordinated viewer package. The tests attach light and dark screenshots for review.
+with the pinned viewer package. The tests attach light and dark screenshots for review.
 Set `SDS_VISUAL_BASELINES` to a directory of independently approved PNGs named like the attachments.
 With this directory set, a missing reference or changed pixel fails the test. Review the
 reference, actual and difference images before approving a baseline change.
@@ -140,8 +135,10 @@ npm run test:e2e -- system-analyzer.spec.ts
 This test uses the packaged assets and a real loopback worker. It does not validate VS Code webviews or remote forwarding.
 
 Run `npm run setup` on a clean checkout. It downloads the pinned GitHub release ZIP, verifies its SHA-256,
-extracts and verifies `cmsis-timeline-ui-0.2.0.tgz` into `.work/dependencies`, then runs `npm ci`.
-The package name is `cmsis-timeline-ui`; public asset and event export paths are unchanged.
+verifies the npm tarball and caches it under `.work/dependencies` before running `npm ci`.
+Release `0.3.0` contains `cmsis-timeline-ui-0.2.0.tgz` with npm version `0.2.0`. The cache uses the release tag
+to distinguish the two archives. Keep the published npm version in the lockfile.
+The package name is `cmsis-timeline-ui`. Public asset and event export paths are unchanged.
 The ZIP URL, release commit and both archive hashes are recorded in
 [system-analyzer-provenance.json](docs/system-analyzer-provenance.json). Do not patch or repack the release archive,
 or change a hash to bypass a failed check. `npm run download:timeline-ui` fetches the dependency without installing.

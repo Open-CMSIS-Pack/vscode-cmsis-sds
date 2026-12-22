@@ -1,8 +1,16 @@
 # SDS timeline profile
 
 The [SDS reader](../../src/backend/sdsSource.ts) maps decoded blocks to the
-[Timeline UI catalogue](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#source-catalogue-and-view-configuration).
+[Timeline UI catalogue](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/InterfaceSpec.md#source-catalogue-and-view-configuration).
 The [backend specification](SDS_BACKEND_SPECIFICATION.md) defines file selection, decoding, clocks and transport.
+
+## Viewer integration
+
+Use the [block recording layout](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/GuiSpec.md#block-recording-layout) with
+`blockLayout: true`, `rulerPosition: "top"`, `zoomAnchor: "center"`, `fitScope: "displayed"`
+and `statusBar: false`. Supply stream visibility and tag lanes through `presentation`.
+The extension handles `onBlockAction` events and updates the viewer with `setPresentation`.
+Call `closeFrame(id)` when the corresponding image window closes.
 
 ## Streams and signals
 
@@ -64,7 +72,8 @@ Use the [marker and cursor](SDS_DATA_VIEW_SPECIFICATION.md#marker-and-cursor) in
 At the marker time, call `inspect` for each displayed stream to select its current
 block, including a zero-byte block. At the pointer time, use `cursor` to read a
 scalar observation without changing the block selection.
-Keep the original tick, payload size and byte offset on the block.
+Supply each stream's `tickFrequency`. Return the original tick as `timeslot`, the one-based
+`blockNumber`, total `blockCount` when known, payload `size` in bytes and `byteOffset`.
 See [query semantics](SDS_BACKEND_SPECIFICATION.md#session-and-adapter-interface) for paging and media.
 
 Preserve the original words and their time intervals. Gaps between words do not interrupt audio slots.

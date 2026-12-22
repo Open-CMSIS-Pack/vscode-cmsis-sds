@@ -101,11 +101,15 @@ Discard superseded results. Distinguish an empty result from a failed read.
 
 ## CSV and TSV exports
 
-The extension runs the bundled `sds-convert` executable as a separate process
-for exports from the SDS View and SDS Data View. Generate TSV from its CSV output.
+For exports from the SDS View and SDS Data View, run the bundled `sds-convert`
+executable as a global VS Code process task, just like `sds-check`. Pass arguments
+directly to the executable. Always reveal a new integrated terminal for each task.
+
+Wait for successful conversion before saving the CSV or generating TSV from it.
 Preserve sample timestamps. In the SDS Data View, export only the selected signals
 and include samples at both time bounds. Exclude speech prompts from tables.
-If the executable is unavailable or conversion fails, report the error.
+
+Report a missing executable, task startup failure or nonzero exit code in VS Code.
 Do not fall back to an internal converter. Failed or cancelled exports must leave no partial output.
 
 ## Resource limits
@@ -117,4 +121,4 @@ Report exceeded limits clearly. Never silently truncate data or exports.
 The [test specification](TEST_SPECIFICATION.md) defines the acceptance
 tests, reference datasets and expected results for the SDS backend.
 
-[interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
+[interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/InterfaceSpec.md

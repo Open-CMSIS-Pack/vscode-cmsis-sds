@@ -130,6 +130,15 @@ describe('System Analyzer package validation', () => {
         expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('Only the original');
     });
 
+    it('rejects a different release tag even when the npm version matches', () => {
+        const root = fixture();
+        const file = path.join(root, 'docs/system-analyzer-provenance.json');
+        const provenance = JSON.parse(readFileSync(file, 'utf8'));
+        provenance.release.tag = 'wrong-tag';
+        writeFileSync(file, JSON.stringify(provenance));
+        expect(() => verifyAnalyzerPackage(root, analyzerRuntimeFiles)).toThrow('Only the original');
+    });
+
     it('rejects a different release location', () => {
         const root = fixture();
         const file = path.join(root, 'docs/system-analyzer-provenance.json');

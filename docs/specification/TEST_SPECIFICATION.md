@@ -38,6 +38,8 @@ All times below are in seconds. Interval ends are exclusive.
 | A6 | Hide a configured stream and one value in D2. Close and reopen the editor. Restore both selections. | Only the matching `display` and `hide-values` settings change. Selections survive reopening. Restoring defaults removes the overrides. |
 | A7 | Open D1 without tags. Choose **Add stream tag file** from the stream heading menu. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The stream tag lane appears in the matching panel on creation. It shows the point and interval at the matching times. Existing files are preserved. |
 | A8 | Select the D2 gyroscope and the interval from 0 to 0.5 seconds. Export CSV and TSV through VS Code. Inspect the Timeline UI toolbar and context menus. | Both tables contain only the gyroscope readings 21 and 22 at 0 and 0.5 seconds respectively. The Timeline UI offers no export action. |
+| A8a | Export D1 to CSV from the SDS View. Repeat A8 from the SDS Data View. Use paths with spaces. | Each conversion runs the bundled `sds-convert` as a VS Code process task. A new integrated terminal opens automatically and shows the command and output, as for `sds-check`. |
+| A8b | Cancel a running conversion. Repeat with a missing executable and a converter that exits with a nonzero code. | VS Code reports each failure. No internal converter runs. No partial file remains and an existing destination stays unchanged. |
 | A9 | Open two independent recordings. Change the configuration for one editor during a read. | The affected editor closes and prompts for reopening. The other session remains usable. Late results do not appear in the new session. |
 
 After each test, compare recording and metadata bytes with the originals. Exclude deliberate fixture
@@ -45,7 +47,7 @@ edits. Run the [packaged integration checks](#packaged-integration-checks) for r
 
 ## Packaged integration checks
 
-Run these checks on the installed extension in addition to the [acceptance tests](#acceptance-tests) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks).
+Run these checks on the installed extension in addition to the [acceptance tests](#acceptance-tests) and [shared integration checks for the enabled viewer features](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#integration-checks).
 
 | Area | Pass criteria |
 | --- | --- |

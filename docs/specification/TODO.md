@@ -57,7 +57,7 @@ Cross-device drift, dense-slice loss reporting, colliding tag labels and additio
 
 ## Packaged integration checks
 
-Run these checks on the installed extension in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks). These are acceptance criteria. Record results separately for each tested build.
+Run these checks on the installed extension in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks for the enabled viewer features](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#integration-checks). These are acceptance criteria. Record results separately for each tested build.
 
 | Area | Pass criteria |
 | --- | --- |
