@@ -243,10 +243,23 @@ function recordTiming(records: ReturnType<typeof indexSdsRecords>, layout?: Retu
         layout?.raster?.fps ? timeOf(i) + frame / layout.raster.fps :
             frame === 0 || !layout ? timeOf(i) :
                 sdsFrameTimestamp(records[i].timestamp, tickFrequency, frame / layout.sampleFrequency) / tickFrequency;
-    const blockEnd = (i: number): number => layout?.raster?.fps ? frameTime(i, frameCount(i)) :
-        layout?.raster && frameCount(i) ? (i + 1 < records.length ? timeOf(i + 1) : timeOf(i) + 1 / layout.sampleFrequency) :
-            layout?.audio ? timeOf(i) + frameCount(i) / layout.sampleFrequency :
-                frameTime(i, Math.max(0, frameCount(i) - 1));
+    const blockEnd = (i: number): number => {
+        const count = frameCount(i);
+        if (layout?.audio) {
+            // Use the same timestamp on both sides of a contiguous PCM boundary.
+            // Adding a duration in seconds can otherwise create a one-pixel gap.
+            const next = records[i + 1];
+            if (next && count * tickFrequency === (next.timestamp - records[i].timestamp) * layout.sampleFrequency) {
+                return timeOf(i + 1);
+            }
+            return frameTime(i, count);
+        }
+        if (layout?.raster?.fps) { return frameTime(i, count); }
+        if (layout?.raster && count) {
+            return i + 1 < records.length ? timeOf(i + 1) : timeOf(i) + 1 / layout.sampleFrequency;
+        }
+        return frameTime(i, Math.max(0, count - 1));
+    };
     return { tickFrequency, timeOf, frameCount, frameTime, blockEnd };
 }
 

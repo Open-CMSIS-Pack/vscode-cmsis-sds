@@ -116,6 +116,32 @@ for (const scenario of scenarios) {
 }
 
 
+describe('PCM gap ranges', () => {
+    it('keeps contiguous 10 ms blocks gap-free and preserves a one-tick gap at coarse zoom', async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sds-pcm-gaps-'));
+        const filePath = path.join(directory, 'audio.sds');
+        const metadataPath = path.join(directory, 'audio.sds.yml');
+        const pcm = Array<number>(160 * 2).fill(0);
+        fs.writeFileSync(filePath, Buffer.concat([44397, 44407, 44417, 44427, 44438].map(tick => block(tick, pcm))));
+        fs.writeFileSync(metadataPath, 'sds:\n  tick-frequency: 1000\n  sample-frequency: 16000\n' +
+            '  content:\n    - audio: {bit-depth: 16, channels: 1}\n');
+        const source = await openSource({ filePath, metadataPath, format: 'static-metadata' }, context());
+        try {
+            const offline = new RecordingSnapshot(JSON.parse(JSON.stringify(await source.exportCapture({}, context()))));
+            for (const reader of [source, offline]) {
+                const raster = { start: 44.4, t0: 44.4, dt: 0.004, width: 8, end: 44.432, includeTimeSlots: false };
+                expect(await reader.ranges(1, raster, context())).toEqual([]);
+                // Only [44.437, 44.438) is missing. Both endpoints fall in column 9.
+                expect(await reader.ranges(1, { ...raster, width: 12, end: 44.448 }, context()))
+                    .toEqual([{ x1: 9, x2: 10, what: 0x01 }]);
+            }
+        } finally {
+            await source.dispose();
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+});
+
 describe('offline analysis bounds and precision', () => {
     it('keeps media gaps inside their own stream extent when another channel lasts longer', () => {
         const stream = (id: string, end: number) => ({ id, start: 0, end, blockCount: 1 });
