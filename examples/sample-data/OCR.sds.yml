@@ -1,0 +1,10 @@
+sds:
+  name: OCR
+  description: >-
+    Optical Character Recognition (OCR). One SDS block per input image.
+    The full block is one variable-length UTF-8 page. Lines appear in
+    reading order, separated by LF (0x0A).
+  tick-frequency: 1000
+  content:
+    - value: char
+      type: uint8_t

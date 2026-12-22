@@ -38,7 +38,6 @@ The [backend specification](SDS_BACKEND_SPECIFICATION.md) defines file handling 
 | R4 metadata availability | Missing optional metadata exposes data_size. Missing/invalid explicitly configured metadata reports an error and never silently falls back. Discovery precedence and live-path stability are tested. |
 | Original analysis | Bounded original-sample reads and exact-observation statistics; scalar and luma descriptors drive Spectrogram, Vector3D and SampleVectors. Connected/offline parity checks use original values rather than screen quantization. |
 | Custom views | Explicit host registration accepts bounded bundled scripts through the shared registerView API. Mounts and exports snapshot modules; hidden views can be re-enabled offline. No recording/configuration script auto-loading. |
-| Third-party embedding | Standalone example mounts two independent instances using only the UI package and generic backend. Browser acceptance exercises resize, navigation, disposal and binding revocation outside VS Code. |
 
 ## File framing clarification
 
@@ -65,7 +64,6 @@ Run these checks on installed or exported artifacts in addition to the [backend 
 | --- | --- |
 | Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check commands in the SDS Data view and file menus, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
 | Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
-| Independent hosts | Mount two instances in the [standalone example](../../examples/system-analyzer/README.md). Resize and navigate independently. Reassign or close one during a request on the other. Verify authorization, uninterrupted requests and cleanup after the last owner closes. |
 | Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |
 | Offline parity | Compare connected and offline extents, exact cursor and inspection values, navigation, gaps, audio and video for the same observations. Restore hidden views and layers, then check custom rendering and derived calculations. |
 | Evidence and privacy | Generate reports through the UI and `createReport`. Follow measurement links to the correct observations and source links to the supplied excerpts. Where model integration exists, test opt-in, refusal and unavailable models against the [privacy requirements](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use). |

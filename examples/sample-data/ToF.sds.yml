@@ -1,0 +1,14 @@
+sds:
+  name: ToF
+  description: VL53L7CX native zone order; index equals row * 8 + column
+  sample-frequency: 10
+  content:
+    - value: distance_mm
+      type: int16_t
+      dim-x: 8
+      dim-y: 8
+      unit: mm
+    - value: target_status
+      type: uint8_t
+      dim-x: 8
+      dim-y: 8
