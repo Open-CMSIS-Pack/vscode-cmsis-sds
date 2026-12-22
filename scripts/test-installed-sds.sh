@@ -14,7 +14,10 @@ case "$target" in
     *) echo "Unsupported target $target" >&2; exit 1 ;;
 esac
 curl -fsSL --retry 3 "https://update.code.visualstudio.com/1.151.0/server-$target/stable" -o "$root/server.$archive"
-if [[ "$archive" == zip ]]; then
+if [[ "$target" == win32-x64 ]]; then
+    vsix=$(cygpath -aw "$vsix")
+    python -m zipfile -e "$root/server.zip" "$root"
+elif [[ "$archive" == zip ]]; then
     unzip -q "$root/server.zip" -d "$root"
 else
     tar -xzf "$root/server.tar.gz" -C "$root"
