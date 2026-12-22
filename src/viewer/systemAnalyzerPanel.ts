@@ -19,7 +19,8 @@ import { attachViewActions } from './sdsViewActions';
 import * as vscode from 'vscode';
 import { createFileSdsBackend, observeSdsDiagnostics } from '../backend/systemAnalyzer';
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
-import { writeSystemAnalyzerReport, writeSystemAnalyzerTable } from '../backend/reportService';
+import { exportSdsTable } from '../commands/sdsConvert';
+import { writeSystemAnalyzerReport } from '../backend/reportService';
 import { localViewerEndpoint, forwardedViewerEndpoint } from './systemAnalyzerEndpoint';
 import { discoverSdsRecordingGroup, sdsProjectSourceOptions, type SdsFileBackendOptions, type SdsRecordingGroup } from '../backend/sdsSourceOptions';
 import { parseSdsRecordingName, SDS_FILE_MATCHER } from '../sds/fileNames';
@@ -174,7 +175,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
                         }
                         const capture = await backend.call('exportCapture', {}, binding.token, { signal: lifetime.signal });
                         if (table) {
-                            await writeSystemAnalyzerTable(context.extensionPath, destination.fsPath, capture, format, params, lifetime.signal);
+                            await exportSdsTable(context.extensionPath, destination.fsPath, capture, format, params, group.files, lifetime.signal);
                         } else {
                             await writeSystemAnalyzerReport(context.extensionPath, destination.fsPath, capture, {
                                 ...(narrative === undefined ? {} : { narrative }), state: params, signal: lifetime.signal, modules, ...(actions && { presentation: actions.presentation() }),

@@ -1,17 +1,17 @@
 {
-    "archive": ".work/dependencies/cmsis-timeline-ui-0.2.0.tgz",
+    "archive": ".work/dependencies/cmsis-timeline-ui-0.3.0.tgz",
     "package": "cmsis-timeline-ui",
     "version": "0.2.0",
-    "sha256": "2292c5134f8c33706739b155c8262eb8f4677306f078f4ad2db661934355d268",
-    "upstreamCommit": "199fe7d69d46f934add36e12d9c7302eff67a1cc",
+    "sha256": "85c52832acd36ac478f8af0497fd65666bd7e03f4db6fa51986c5f2445bbdec1",
+    "upstreamCommit": "c8fea647652a0874384cdbed125f80138534486d",
     "license": "Apache-2.0",
-    "licenseUrl": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/LICENSE",
+    "licenseUrl": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/LICENSE",
     "release": {
         "repository": "Open-CMSIS-Pack/cmsis-timeline-ui",
-        "tag": "0.2.0",
+        "tag": "0.3.0",
         "asset": "cmsis-timeline-ui.zip",
-        "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/download/0.2.0/cmsis-timeline-ui.zip",
-        "sha256": "9f811ff5df7b0ba68980dc7de8cbd110a6811b4002051971e6fef5722ffca097"
+        "url": "https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/download/0.3.0/cmsis-timeline-ui.zip",
+        "sha256": "6c3d8e1c3fc7171826a097fe3b9d38dd1ec9f0ada6375c861bc35ac098657887"
     },
-    "distribution": "Unmodified npm tarball extracted from the hash-pinned GitHub release ZIP; downloaded before npm ci and cached outside version control."
+    "distribution": "Release 0.3.0 contains cmsis-timeline-ui-0.2.0.tgz with npm version 0.2.0. The cache filename uses the release tag. The archive bytes are unchanged."
 }

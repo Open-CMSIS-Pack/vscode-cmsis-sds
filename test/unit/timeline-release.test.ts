@@ -42,7 +42,7 @@ function fixture(name = path.basename(archive)) {
     end.writeUInt32LE(directory.length + filename.length, 12);
     end.writeUInt32LE(local.length + filename.length + compressed.length + descriptor.length, 16);
     const zip = Buffer.concat([local, filename, compressed, descriptor, directory, filename, end]);
-    const provenance = { archive, sha256: hash(payload), release: { sha256: hash(zip) } };
+    const provenance = { archive, package: 'cmsis-timeline-ui', version: 'test', sha256: hash(payload), release: { sha256: hash(zip) } };
     const root = mkdtempSync(path.join(os.tmpdir(), 'timeline-release-')); roots.push(root);
     mkdirSync(path.join(root, 'docs')); writeFileSync(path.join(root, 'docs/system-analyzer-provenance.json'), JSON.stringify(provenance));
     return { root, zip, provenance, target: path.join(root, archive) };
@@ -56,6 +56,13 @@ describe('pinned Timeline UI release bootstrap', () => {
         expect(readFileSync(target)).toEqual(payload);
         expect(await ensureTimelinePackage(root, async () => { throw Error('offline'); })).toBe(target);
         expect(download).toHaveBeenCalledTimes(1);
+    });
+    it('checks the npm archive name independently of the release cache filename', () => {
+        const { zip, provenance } = fixture();
+        provenance.archive = '.work/dependencies/cmsis-timeline-ui-next.tgz';
+        expect(unpackRelease(zip, provenance)).toEqual(payload);
+        provenance.version = 'next';
+        expect(() => unpackRelease(zip, provenance)).toThrow('Unexpected package');
     });
     it('repairs a corrupt cache only after verifying the replacement', async () => {
         const { root, zip, target } = fixture();

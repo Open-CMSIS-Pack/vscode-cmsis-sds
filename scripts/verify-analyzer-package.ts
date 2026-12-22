@@ -21,12 +21,13 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 export const analyzerBaseline = {
-    archive: '.work/dependencies/cmsis-timeline-ui-0.2.0.tgz',
-    version: '0.2.0',
-    releaseUrl: 'https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/download/0.2.0/cmsis-timeline-ui.zip',
-    releaseSha256: '9f811ff5df7b0ba68980dc7de8cbd110a6811b4002051971e6fef5722ffca097',
-    upstreamCommit: '199fe7d69d46f934add36e12d9c7302eff67a1cc',
-    sha256: '2292c5134f8c33706739b155c8262eb8f4677306f078f4ad2db661934355d268',
+    archive: '.work/dependencies/cmsis-timeline-ui-0.3.0.tgz',
+    releaseTag: '0.3.0',
+    version: '0.2.0', // The upstream npm manifest still declares 0.2.0.
+    releaseUrl: 'https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/releases/download/0.3.0/cmsis-timeline-ui.zip',
+    releaseSha256: '6c3d8e1c3fc7171826a097fe3b9d38dd1ec9f0ada6375c861bc35ac098657887',
+    upstreamCommit: 'c8fea647652a0874384cdbed125f80138534486d',
+    sha256: '85c52832acd36ac478f8af0497fd65666bd7e03f4db6fa51986c5f2445bbdec1',
 } as const;
 
 export const analyzerRuntimeFiles = [
@@ -55,9 +56,10 @@ export function verifyAnalyzerPackage(root: string, includedFiles: string[]): vo
         provenance.sha256 !== analyzerBaseline.sha256 || provenance.localPatch !== undefined || provenance.patchSha256 !== undefined ||
         provenance.package !== 'cmsis-timeline-ui' ||
         provenance.upstreamCommit !== analyzerBaseline.upstreamCommit ||
+        provenance.release?.tag !== analyzerBaseline.releaseTag ||
         provenance.release?.url !== analyzerBaseline.releaseUrl ||
         provenance.release?.sha256 !== analyzerBaseline.releaseSha256) {
-        throw new Error('Only the original, unmodified cmsis-timeline-ui-0.2.0.tgz baseline may be packaged.');
+        throw new Error('Only the original, unmodified Timeline UI release may be packaged.');
     }
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');

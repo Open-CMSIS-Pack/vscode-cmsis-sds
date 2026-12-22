@@ -166,36 +166,12 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      # Remove this override when the pinned release includes Timeline UI PR #16.
-      - name: Check out Timeline UI for SDS PR 309
-        id: timeline_checkout
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 309
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Open-CMSIS-Pack/cmsis-timeline-ui
-          ref: ffb3e626017f17987a4a32f100b5cfc7f92ac1bd
-          path: .work/timeline-ui-source
-          persist-credentials: false
-
-      - name: Build Timeline UI for browser tests
-        id: timeline_build
-        if: steps.timeline_checkout.outcome == 'success'
-        working-directory: .work/timeline-ui-source
-        run: |
-          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-          npm run build
-          echo "directory=.work/timeline-ui-source/packages/viewer-ui" >> "$GITHUB_OUTPUT"
-
-      - name: Run E2E tests
-        env:
-          CMSIS_TIMELINE_UI_DIR: ${{ steps.timeline_build.outputs.directory }}
+      - name: Run E2E tests with the pinned Timeline UI
         run: |
           npm run test:e2e
           test -s e2e-report/results.xml
-          if [[ -n "$CMSIS_TIMELINE_UI_DIR" ]]; then
-            cmp "$CMSIS_TIMELINE_UI_DIR/dist/viewer.js" out/system-analyzer/assets/viewer.js
-            cmp "$CMSIS_TIMELINE_UI_DIR/dist/viewer.css" out/system-analyzer/assets/viewer.css
-          fi
+          cmp node_modules/cmsis-timeline-ui/dist/viewer.js out/system-analyzer/assets/viewer.js
+          cmp node_modules/cmsis-timeline-ui/dist/viewer.css out/system-analyzer/assets/viewer.css
 
       - name: Playwright Report
         if: >-

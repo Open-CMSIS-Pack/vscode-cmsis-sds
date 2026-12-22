@@ -35,7 +35,7 @@ export function unpackRelease(zip, provenance) {
     check(zip.readUInt32LE(central) === 0x02014b50, 'Invalid release ZIP directory.');
     const nameLength = zip.readUInt16LE(central + 28);
     const name = zip.subarray(central + 46, central + 46 + nameLength).toString('utf8');
-    check(name === path.basename(provenance.archive), 'Unexpected package in release ZIP.');
+    check(name === `${provenance.package}-${provenance.version}.tgz`, 'Unexpected package in release ZIP.');
     check(!(zip.readUInt16LE(central + 8) & 1), 'Encrypted release ZIP is unsupported.');
     const method = zip.readUInt16LE(central + 10);
     const compressed = zip.readUInt32LE(central + 20), size = zip.readUInt32LE(central + 24);

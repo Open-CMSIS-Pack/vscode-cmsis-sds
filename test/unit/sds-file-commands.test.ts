@@ -119,22 +119,11 @@ vi.mock('../../src/providers/sdsExplorerProvider', () => {
     };
 });
 
-vi.mock('../../src/sds', () => ({
-    decodeAllRecords: vi.fn(),
-    exportToCsv: vi.fn(),
-    parseMetadataFile: vi.fn(),
-    parseSdsFile: vi.fn(),
-    SDS_METADATA_EXTENSION: '.sds.yml',
-}));
+vi.mock('../../src/commands/sdsConvert', () => ({ exportSdsCsv: vi.fn() }));
 
 import * as vscode from 'vscode';
 import { SdsTreeItem } from '../../src/providers/sdsExplorerProvider';
-import {
-    decodeAllRecords,
-    exportToCsv,
-    parseMetadataFile,
-    parseSdsFile,
-} from '../../src/sds';
+import { exportSdsCsv } from '../../src/commands/sdsConvert';
 import { registerSdsFileCommands } from '../../src/commands/sdsFileCommands';
 
 function createContext() {
@@ -344,14 +333,10 @@ describe('registerSdsFileCommands', () => {
         const hadAdjacentFile = fs.existsSync(adjacent);
         const csv = path.join(tmpDir, 'ToF.csv');
         vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(csv));
-        vi.mocked(parseMetadataFile).mockReturnValueOnce({ sds: { content: [] } } as never);
-        vi.mocked(decodeAllRecords).mockReturnValueOnce([]);
-
         await getCommand('arm-sds.exportCsv')({ filePath });
         await getCommand('arm-sds.createMetadata')({ filePath });
 
-        expect(parseMetadataFile).toHaveBeenCalledWith(metadata, expect.objectContaining({ sdsFilePath: filePath }));
-        expect(exportToCsv).toHaveBeenCalledWith([], [], csv, true);
+        expect(exportSdsCsv).toHaveBeenCalledWith('/extension', filePath, metadata, csv);
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(metadata);
         expect(fs.readFileSync(metadata, 'utf8')).toBe('original');
         expect(fs.existsSync(adjacent)).toBe(hadAdjacentFile);
@@ -413,32 +398,23 @@ describe('registerSdsFileCommands', () => {
         expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Failed to open metadata: document failed');
     });
 
-    it('exports CSV when metadata exists and reports the decoded sample count', async () => {
-        registerCommands();
-        const sdsPath = path.join(tmpDir, 'accel.0.sds');
-        const metadataPath = path.join(tmpDir, 'accel.sds.yml');
-        const csvPath = path.join(tmpDir, 'accel.csv');
-        const metadata = { sds: { content: [{ value: 'x', type: 'float' }] } };
-        const parsed = { records: [] };
-        const samples = [{ x: 1 }, { x: 2 }];
-        fs.writeFileSync(metadataPath, 'sds:\n  name: accel\n', 'utf-8');
-        vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(csvPath));
-        vi.mocked(parseMetadataFile).mockReturnValueOnce(metadata as never);
-        vi.mocked(parseSdsFile).mockReturnValueOnce(parsed as never);
-        vi.mocked(decodeAllRecords).mockReturnValueOnce(samples as never);
+    it('passes the recording, metadata and chosen CSV destination to the bundled converter', async () => {
+        const { context } = registerCommands();
+        const input = path.join(tmpDir, 'accel.0.sds');
+        const metadata = path.join(tmpDir, 'accel.sds.yml');
+        const output = path.join(tmpDir, 'accel.csv');
+        fs.writeFileSync(metadata, 'sds:\n  name: accel\n');
+        vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(output));
 
-        await getCommand('arm-sds.exportCsv')(sdsPath);
+        await getCommand('arm-sds.exportCsv')(input);
 
         expect(vscode.window.showSaveDialog).toHaveBeenCalledWith({
-            defaultUri: vscode.Uri.file(sdsPath.replace(/\.sds$/, '.csv')),
+            defaultUri: vscode.Uri.file(input.replace(/\.sds$/, '.csv')),
             filters: { 'CSV files': ['csv'] },
             title: 'Export SDS to CSV',
         });
-        expect(parseMetadataFile).toHaveBeenCalledWith(metadataPath, { sdsFilePath: sdsPath, inferMissingSampleFrequency: true });
-        expect(parseSdsFile).toHaveBeenCalledWith(sdsPath);
-        expect(decodeAllRecords).toHaveBeenCalledWith(parsed, metadata);
-        expect(exportToCsv).toHaveBeenCalledWith(samples, metadata.sds.content, csvPath, true);
-        expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('Exported 2 samples to accel.csv');
+        expect(exportSdsCsv).toHaveBeenCalledWith(context.extensionUri.fsPath, input, metadata, output);
+        expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('Exported accel.csv');
     });
 
     it('exports CSV from file selection and reports selection failures', async () => {
@@ -474,23 +450,21 @@ describe('registerSdsFileCommands', () => {
         await command(cancelledSds);
 
         expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('No metadata (.sds.yml) file found. Cannot decode data for CSV export.');
-        expect(exportToCsv).not.toHaveBeenCalled();
+        expect(exportSdsCsv).not.toHaveBeenCalled();
     });
 
-    it('reports CSV decode/export failures after the destination is selected', async () => {
+    it('reports CSV task failures after the destination is selected', async () => {
         registerCommands();
         const sdsPath = path.join(tmpDir, 'throws.0.sds');
         const metadataPath = path.join(tmpDir, 'throws.sds.yml');
         const csvPath = path.join(tmpDir, 'throws.csv');
         fs.writeFileSync(metadataPath, 'sds:\n  name: throws\n', 'utf-8');
         vi.mocked(vscode.window.showSaveDialog).mockResolvedValueOnce(vscode.Uri.file(csvPath));
-        vi.mocked(parseMetadataFile).mockImplementationOnce(() => {
-            throw new Error('metadata parse failed');
-        });
+        vi.mocked(exportSdsCsv).mockRejectedValueOnce(new Error('sds-convert exited with code 2.'));
 
         await getCommand('arm-sds.exportCsv')(sdsPath);
 
-        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Export failed: metadata parse failed');
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Export failed: sds-convert exited with code 2.');
     });
 
     it('deletes a file only after confirmation and refreshes the explorer', async () => {

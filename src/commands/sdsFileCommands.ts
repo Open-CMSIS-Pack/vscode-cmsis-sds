@@ -21,7 +21,8 @@ import * as vscode from 'vscode';
 
 import { SdsExplorerProvider, SdsTreeItem } from '../providers/sdsExplorerProvider';
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
-import { decodeAllRecords, exportToCsv, parseMetadataFile, parseSdsFile, SDS_METADATA_EXTENSION } from '../sds';
+import { SDS_METADATA_EXTENSION } from '../sds';
+import { exportSdsCsv } from './sdsConvert';
 import { SDS_FILE_MATCHER } from '../sds/fileNames';
 import { sdsMetadataCandidates } from '../sds/metadataPaths';
 import { sdsProjectSourceOptions } from '../backend/sdsSourceOptions';
@@ -132,7 +133,7 @@ export function registerSdsFileCommands(args: RegisterSdsFileCommandsArgs): void
             try {
                 const filePath = resolveSdsPath(arg) || await selectSdsFile();
                 if (!filePath) { return; }
-                await doExportCsv(filePath, metadataPathFor(filePath));
+                await doExportCsv(context.extensionUri.fsPath, filePath, metadataPathFor(filePath));
             } catch (err) {
                 vscode.window.showErrorMessage(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
             }
@@ -260,7 +261,7 @@ function isFileExistsError(err: unknown): boolean {
     return typeof err === 'object' && err !== null && 'code' in err && (err as NodeJS.ErrnoException).code === 'EEXIST';
 }
 
-async function doExportCsv(sdsPath: string, metaPath: string | undefined): Promise<void> {
+async function doExportCsv(extensionPath: string, sdsPath: string, metaPath: string | undefined): Promise<void> {
     if (!metaPath || !fs.existsSync(metaPath)) {
         vscode.window.showErrorMessage('No metadata (.sds.yml) file found. Cannot decode data for CSV export.');
         return;
@@ -273,16 +274,6 @@ async function doExportCsv(sdsPath: string, metaPath: string | undefined): Promi
     });
     if (!csvUri) { return; }
 
-    try {
-        const metadata = parseMetadataFile(metaPath, { sdsFilePath: sdsPath, inferMissingSampleFrequency: true });
-        const parsed = parseSdsFile(sdsPath);
-        const samples = decodeAllRecords(parsed, metadata);
-
-        exportToCsv(samples, metadata.sds.content, csvUri.fsPath, true);
-        vscode.window.showInformationMessage(
-            `Exported ${samples.length} samples to ${path.basename(csvUri.fsPath)}`
-        );
-    } catch (err) {
-        vscode.window.showErrorMessage(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+    await exportSdsCsv(extensionPath, sdsPath, metaPath, csvUri.fsPath);
+    void vscode.window.showInformationMessage(`Exported ${path.basename(csvUri.fsPath)}`);
 }

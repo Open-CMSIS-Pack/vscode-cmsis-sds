@@ -13,7 +13,7 @@ A session may access only its assigned data. Closing it ends access and cancels 
 
 ### Runtime packaging
 
-The installed extension must support local viewing and report generation offline.
+The installed extension must open recordings and export CSV and TSV files offline.
 It must include all required assets and license notices.
 
 ## Recording sets and metadata
@@ -45,6 +45,7 @@ and [binary file format](https://github.com/ARM-software/SDS-Framework/blob/main
 | `*.sds.yml` | The backend reads the block layout, field types, timing, units and scaling. |
 | `*.sds` | The backend reads data blocks and decodes their payloads using the available metadata. |
 
+Never execute code supplied by a recording or its configuration.
 The backend reads these files without modifying them. The [Data view](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration)
 defines when the host saves visibility selections or creates a tag file.
 Report missing explicit metadata, invalid definitions, malformed blocks and unsupported formats.
@@ -98,24 +99,18 @@ Discard superseded results. Distinguish an empty result from a failed read.
 | Playback | Play, pause or seek within the viewer session independently of SDSIO target playback. |
 | Analysis | Calculate statistics and derived signals from original observations. |
 
-## Portable reports
+## CSV and TSV exports
 
-Export all opened streams, including hidden streams and data outside the visible interval.
-Preserve timing, metadata, sample order and the inputs needed for analysis.
-Table exports use the selected signals and inclusive time bounds.
+For exports from the SDS View and SDS Data View, run the bundled `sds-convert`
+executable as a global VS Code process task, just like `sds-check`. Pass arguments
+directly to the executable. Always reveal a new integrated terminal for each task.
 
-### Offline execution and export safety
+Wait for successful conversion before saving the CSV or generating TSV from it.
+Preserve sample timestamps. In the SDS Data View, export only the selected signals
+and include samples at both time bounds. Exclude speech prompts from tables.
 
-A [portable report][capture] must work without the extension, network or source files.
-Restore the saved interval, marker, visible signals and enabled views.
-Exclude credentials. Never execute code supplied by a recording or its configuration.
-Reject incomplete captures. Failed or cancelled exports must leave no partial report.
-
-### Evidence and optional model use
-
-Link measurements to their observation times and source citations to the supplied excerpts.
-Distinguish measured results from interpretation. Reports must work without a language model.
-Require explicit approval for assisted analysis and follow workspace privacy rules.
+Report a missing executable, task startup failure or nonzero exit code in VS Code.
+Do not fall back to an internal converter. Failed or cancelled exports must leave no partial output.
 
 ## Resource limits
 
@@ -126,5 +121,4 @@ Report exceeded limits clearly. Never silently truncate data or exports.
 The [test specification](TEST_SPECIFICATION.md) defines the acceptance
 tests, reference datasets and expected results for the SDS backend.
 
-[interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md
-[capture]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md#portable-capture-and-view-state
+[interface]: https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/InterfaceSpec.md

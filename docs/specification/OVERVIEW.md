@@ -43,9 +43,9 @@ flowchart TB
 
 | Topic | Description |
 | --- | --- |
-| 📄 [SDS Data view design](SDS_DATA_VIEW_SPECIFICATION.md) | Defines the view layout, timeline controls, diagnostics and export behavior. |
+| 📄 [SDS Data view design](SDS_DATA_VIEW_SPECIFICATION.md) | Defines the view layout, timeline controls and VS Code integration. |
 | 📄 [Viewer configuration](SDS_DATA_VIEW_SPECIFICATION.md#viewer-configuration) | Defines how stream and value selections persist. |
-| 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings and supplies data to the timeline. |
+| 📄 [Backend contract](SDS_BACKEND_SPECIFICATION.md) | Defines how the extension opens recordings, supplies timeline data and exports CSV and TSV files. |
 | 📄 [SDS timeline profile](SDS_TIMELINE_PROFILE.md) | Maps decoded SDS data to Timeline UI signals, time slots and inspection results. |
 | 📄 [Test specification](TEST_SPECIFICATION.md) | Defines reference datasets, acceptance tests, expected results, visual checks and performance criteria. |
 
@@ -61,6 +61,6 @@ flowchart TB
 
 | Topic | Description |
 | --- | --- |
-| 🌐 [System architecture](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#system-architecture) | Describes the responsibilities of the host, timeline viewer and backend. |
-| 🌐 [Backend behavior](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md) | Defines how the backend responds to viewer requests and reports errors. |
-| 🌐 [Viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-and-viewer-api) | Defines the interface the extension uses to open and control the timeline viewer. |
+| 🌐 [System architecture](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#system-architecture) | Describes the responsibilities of the host, timeline viewer and backend. |
+| 🌐 [Backend behavior](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/InterfaceSpec.md) | Defines how the backend responds to viewer requests and reports errors. |
+| 🌐 [Viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/GuiSpec.md#host-and-viewer-api) | Defines the interface the extension uses to open and control the timeline viewer. |

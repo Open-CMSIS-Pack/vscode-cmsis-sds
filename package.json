@@ -452,8 +452,8 @@
         "@types/yargs": "^17.0.35",
         "@typescript-eslint/eslint-plugin": "8.76.0",
         "@typescript-eslint/parser": "8.76.0",
-        "@vitest/coverage-v8": "^5.0.5",
-        "@vitest/ui": "5.0.5",
+        "@vitest/coverage-v8": "^5.1.2",
+        "@vitest/ui": "^5.1.2",
         "@vscode/vsce": "^4.1.1",
         "esbuild": "^0.28.2",
         "eslint": "^9.39.3",
@@ -467,10 +467,10 @@
         "tsx": "^4.23.15",
         "type-fest": "^5.10.0",
         "typescript": "^5.9.3",
-        "vitest": "^5.0.3"
+        "vitest": "^5.1.2"
     },
     "dependencies": {
-        "cmsis-timeline-ui": "file:.work/dependencies/cmsis-timeline-ui-0.2.0.tgz",
+        "cmsis-timeline-ui": "file:.work/dependencies/cmsis-timeline-ui-0.3.0.tgz",
         "debug": "^4.4.3",
         "ms": "^2.1.3",
         "node-gyp-build": "^4.8.4",

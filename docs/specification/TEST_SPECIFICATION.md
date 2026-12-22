@@ -2,7 +2,7 @@
 
 Verify the [Data view](SDS_DATA_VIEW_SPECIFICATION.md), [backend](SDS_BACKEND_SPECIFICATION.md)
 and [timeline profile](SDS_TIMELINE_PROFILE.md) together. Run editor checks against an installed
-VSIX. Repeat applicable data and rendering checks in the exported HTML.
+VSIX.
 
 ## Reference datasets
 
@@ -37,7 +37,9 @@ All times below are in seconds. Interval ends are exclusive.
 | A5 | Play D3 and inspect D4 at 0.75 and 2.00. | Audio continues through the unlabelled pause. The second frame covers 0.75. No frame covers 2.00. |
 | A6 | Hide a configured stream and one value in D2. Close and reopen the editor. Restore both selections. | Only the matching `display` and `hide-values` settings change. Selections survive reopening. Restoring defaults removes the overrides. |
 | A7 | Open D1 without tags. Choose **Add stream tag file** from the stream heading menu. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The stream tag lane appears in the matching panel on creation. It shows the point and interval at the matching times. Existing files are preserved. |
-| A8 | Export the D2 gyroscope table to CSV and TSV. Hide that stream, zoom in and export HTML. Open only the HTML offline. | Both tables contain readings 21 and 22 in order. All five streams remain available offline. Revealing the gyroscope restores both values without network requests. |
+| A8 | Select the D2 gyroscope and the interval from 0 to 0.5 seconds. Export CSV and TSV through VS Code. Inspect the Timeline UI toolbar and context menus. | Both tables contain only the gyroscope readings 21 and 22 at 0 and 0.5 seconds respectively. The Timeline UI offers no export action. |
+| A8a | Export D1 to CSV from the SDS View. Repeat A8 from the SDS Data View. Use paths with spaces. | Each conversion runs the bundled `sds-convert` as a VS Code process task. A new integrated terminal opens automatically and shows the command and output, as for `sds-check`. |
+| A8b | Cancel a running conversion. Repeat with a missing executable and a converter that exits with a nonzero code. | VS Code reports each failure. No internal converter runs. No partial file remains and an existing destination stays unchanged. |
 | A9 | Open two independent recordings. Change the configuration for one editor during a read. | The affected editor closes and prompts for reopening. The other session remains usable. Late results do not appear in the new session. |
 
 After each test, compare recording and metadata bytes with the originals. Exclude deliberate fixture
@@ -45,19 +47,16 @@ edits. Run the [packaged integration checks](#packaged-integration-checks) for r
 
 ## Packaged integration checks
 
-Run these checks on installed or exported artifacts in addition to the [acceptance tests](#acceptance-tests) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks).
+Run these checks on the installed extension in addition to the [acceptance tests](#acceptance-tests) and [shared integration checks for the enabled viewer features](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#integration-checks).
 
 | Area | Pass criteria |
 | --- | --- |
-| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check commands in the SDS Data view and file menus, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
+| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check the SDS Data view, file menus, settings and SDSIO workflows. Run the VS Code commands for CSV and TSV export. Verify that viewing leaves input files unchanged. |
 | Remote extension host | Open a recording through a real remote host. Verify authenticated forwarding, content security policy enforcement and reconnect. |
 | Release toolbox | Install each supported platform package on its target OS. Check the release binaries and run the [toolbox smoke tests](../../CONTRIBUTING.md#bundled-sds-tools). |
 | Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
 | Independent hosts | Mount two instances in the standalone example in the `cmsis-timeline-ui` repository (`examples/integrations/standalone`). Resize and navigate independently. Reassign or close one during a request on the other. Verify authorization, uninterrupted requests and cleanup after the last owner closes. |
-| Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |
-| Offline parity | Compare connected and offline extents, exact cursor and inspection values, navigation, gaps, audio and video for the same observations. Restore hidden views and layers, then check custom rendering and derived calculations. |
-| Evidence and privacy | Generate reports through the UI and `createReport`. Follow measurement links to the correct observations and source links to the supplied excerpts. Where model integration exists, test opt-in, refusal and unavailable models against the [privacy requirements](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use). |
-| Failure handling | Exercise malformed captures, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
+| Failure handling | Exercise malformed recordings, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
 
 ## Visual regression tests
 
@@ -69,7 +68,7 @@ Pause playback and wait for fonts, data and rendering to settle.
 | --- | --- | --- |
 | V1 | D2 after Fit, then after narrowing the editor to 768 pixels | The control fills the editor. Headings remain legible. The ruler, cursor and stream lanes stay aligned. No duplicate toolbar appears. |
 | V2 | D1 with A7 tags and the marker at tick 10 | The point, interval start and selected block align. The interval ends at tick 14. |
-| V3 | D3 at 2.25 and 2.45, connected and offline | Alpha appears at the first time. Neither word covers the second. Word boundaries match D3 in both views. |
+| V3 | D3 at 2.25 and 2.45 | Alpha appears at the first time. Neither word covers the second. Word boundaries match D3. |
 | V4 | D4 paused at 0.75 | The preview preserves the 2:1 aspect ratio and red color. The selected frame matches the marker. |
 
 For V1, also capture the open stream heading menu and a stream error after applying the D9 payload mismatch to the D2 gyroscope. Check that

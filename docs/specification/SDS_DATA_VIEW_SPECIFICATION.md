@@ -15,9 +15,14 @@ This specification covers layout and user interactions. Dotted paths identify
 
 The view opens as a webview panel in the VS Code editor area. A single CMSIS
 Timeline UI control fills the panel, resizes with it and provides all in-panel controls.
+Use the [block recording layout](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/GuiSpec.md#block-recording-layout).
+This specification defines the SDS-specific controls, file actions and display rules.
 
 The extension connects the control to the SDS backend in local and remote sessions
 and handles file selection, diagnostics and native file dialogs.
+The extension provides [CSV and TSV exports](SDS_BACKEND_SPECIFICATION.md#csv-and-tsv-exports)
+through VS Code commands. Each conversion opens a new integrated terminal
+showing the `sds-convert` command and its output.
 
 Show the recording label in the editor tab title. Use VS Code progress indicators
 during loading and validation. Report connection failures and other runtime errors
@@ -438,10 +443,10 @@ can still be correlated with other streams.
 
 - [SDS backend specification](SDS_BACKEND_SPECIFICATION.md) defines file handling, timing and session behavior.
 - [SDS timeline profile](SDS_TIMELINE_PROFILE.md) maps decoded data to signals and time slots.
-- CMSIS Timeline UI defines the [system architecture](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#system-architecture),
-  [layout and interactions](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md),
-  [viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/GuiSpec.md#host-and-viewer-api) and
-  [backend interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/InterfaceSpec.md).
+- CMSIS Timeline UI defines the [system architecture](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#system-architecture),
+  [layout and interactions](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/GuiSpec.md),
+  [viewer API](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/GuiSpec.md#host-and-viewer-api) and
+  [backend interface](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/InterfaceSpec.md).
 
 [tag-files]: https://arm-software.github.io/SDS-Framework/main/yaml.html#sds-data-tag-files
 [streams]: https://arm-software.github.io/SDS-Framework/main/yaml.html#streams

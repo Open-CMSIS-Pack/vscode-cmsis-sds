@@ -27,17 +27,16 @@ The [backend specification](SDS_BACKEND_SPECIFICATION.md) defines file handling 
 | U1 playback and live lifecycle | The backend supplies original PCM, clipped playback, gaps, seeking, live catalogue changes and source retirement. The shared UI uses the interval selected when playback starts. |
 | U2 presentation/action ownership | The shared UI renders signal lanes, audio and filmstrips. Desktop file actions go through the host. Production requirements for inline focus, native-action gating and in-panel video remain open. |
 | U3 / R1 connection and state | Authenticated WebSocket carries data and UI events. Presentation choices remain session-only; restore state contains only version, source/configuration paths and live mode. Reconnect creates a new session; disposal revokes the binding. Endpoint forwarding and strict CSP are tested in the browser/host contract. Installed environment acceptance is listed separately below. |
-| U4 portable export | Full opened recording capture preserves all signals, original samples/PCM/images, YAML, raw payloads, block order/timeslots, exact inspection and gap semantics. GUI state only initializes display, including visible streams, signals, interval, layers and marker. Single-file HTML and narrative reports open directly offline after source removal. Programmatic createReport supports explicit stream restriction, supplied source references and cancellation. |
 | L1 catalogue/inspection | The catalogue supplies metadata, timing, header and content fields, class labels, fixed arrays and media descriptors. Backend clients can request bounded record pages and byte offsets. The packaged inspector uses unpaged requests. |
 | L1 diagnostics | The backend reports locations and corrective guidance to Arm SDS diagnostics. The shared UI receives summaries through its existing catalogue fields. Detailed diagnostic controls remain an upstream requirement. |
 | L2 media | Local decoder timing and supported PCM/raster formats retained, with exact byte/pixel fixtures, bounded WAV/PNG/filmstrip requests and original-sample brightness. No timestamp rebasing. |
 | L3 lifecycle | Static identity/integrity guards, bounded live prefix verification, partial-tail retry, replacement/reset and selected metadata refresh. Host-only explicit finalization never infers completion from idle time. Request cancellation and worker startup/shutdown have finite budgets. |
-| L4 settings/files | Existing configuration, SDSIO, CSV, metadata and file actions retained. Obsolete viewer-only settings removed. Native exports use fixed format allowlists and host file dialogs; normal viewing does not write inputs or sidecars. |
-| L5 resource limits | Finite index, payload, observation, decoded-pixel, inspection, capture, RPC/viewport/event queue and lifetime budgets. Cancelled work retains reservations until settled. Explicit overflow errors, no silent truncation. Reproducible benchmark script records fixture, latency, response size and memory. |
-| L6 distribution | The shared UI archive, lockfile hash and bundled notices; bundled local controller/worker/adapter/report runtime. Packaging rejects missing/stale assets, compile-only extension output, deprecated bundles and private scratch/diagnostic files. No upstream example package is a runtime requirement. |
+| L4 settings/files | Existing configuration, SDSIO, CSV, metadata and file actions retained. Obsolete viewer-only settings removed. CSV and TSV exports use host file dialogs. Normal viewing does not write inputs or sidecars. |
+| L5 resource limits | Finite index, payload, observation, decoded-pixel, inspection, RPC/viewport/event queue and lifetime budgets. Cancelled work retains reservations until settled. Explicit overflow errors, no silent truncation. Reproducible benchmark script records fixture, latency, response size and memory. |
+| L6 distribution | The shared UI archive, lockfile hash and bundled notices. Local controller, worker and adapter bundles. Packaging rejects missing/stale assets, compile-only extension output, deprecated bundles and private scratch/diagnostic files. No upstream example package is a runtime requirement. |
 | R4 metadata availability | Missing optional metadata exposes data_size. Missing/invalid explicitly configured metadata reports an error and never silently falls back. Discovery precedence and live-path stability are tested. |
-| Original analysis | Bounded original-sample reads and exact-observation statistics; scalar and luma descriptors drive Spectrogram, Vector3D and SampleVectors. Connected/offline parity checks use original values rather than screen quantization. |
-| Custom views | Explicit host registration accepts bounded bundled scripts through the shared registerView API. Mounts and exports snapshot modules; hidden views can be re-enabled offline. No recording/configuration script auto-loading. |
+| Original analysis | Bounded original-sample reads and exact-observation statistics; scalar and luma descriptors drive Spectrogram, Vector3D and SampleVectors. Checks use original sample values. |
+| Custom views | Explicit host registration accepts bounded bundled scripts through the shared registerView API. No recording/configuration script auto-loading. |
 
 ## File framing clarification
 
@@ -58,22 +57,19 @@ Cross-device drift, dense-slice loss reporting, colliding tag labels and additio
 
 ## Packaged integration checks
 
-Run these checks on installed or exported artifacts in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/199fe7d69d46f934add36e12d9c7302eff67a1cc/SystemSpec.md#integration-checks). These are acceptance criteria. Record results separately for each tested build.
+Run these checks on the installed extension in addition to the [backend fixtures](SDS_BACKEND_SPECIFICATION.md#acceptance) and [shared integration checks for the enabled viewer features](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/blob/c8fea647652a0874384cdbed125f80138534486d/SystemSpec.md#integration-checks). These are acceptance criteria. Record results separately for each tested build.
 
 | Area | Pass criteria |
 | --- | --- |
-| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check commands in the SDS Data view and file menus, settings, SDSIO workflows and export. Verify that viewing leaves input files unchanged. |
+| Installed extension | Inspect the VSIX against the [runtime packaging requirements](SDS_BACKEND_SPECIFICATION.md#runtime-packaging). Install it without the upstream checkout, disconnect the network and open a recording. Check the SDS Data view, file menus, settings and SDSIO workflows. Run the VS Code commands for CSV and TSV export. Verify that viewing leaves input files unchanged. |
 | Protocol and rendering | Run the shared byte, pixel, reduction, time-slot, navigation and layer fixtures with the documented SDS time mapping. Verify empty and error results, delayed traces, cancellation and rejection of stale replies. |
-| Portable HTML | Copy only the HTML file to an unrelated directory or machine. Open it directly with networking disabled and verify zero external requests. Repeat with an interactive figure in a narrative report. |
-| Offline parity | Compare connected and offline extents, exact cursor and inspection values, navigation, gaps, audio and video for the same observations. Restore hidden views and layers, then check custom rendering and derived calculations. |
-| Evidence and privacy | Generate reports through the UI and `createReport`. Follow measurement links to the correct observations and source links to the supplied excerpts. Where model integration exists, test opt-in, refusal and unavailable models against the [privacy requirements](SDS_BACKEND_SPECIFICATION.md#evidence-and-optional-model-use). |
-| Failure handling | Exercise malformed captures, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
+| Failure handling | Exercise malformed recordings, hostile labels and script delimiters, missing assets, rejected scripts, unavailable codecs, oversized input, cancellation and unwritable destinations. Verify explicit failure or safe rendering, no leaked credentials, no orphaned workers and no partial output. |
 
-For each run, record the extension and UI revisions, platform, browser and version, fixture, exact commands, results and skipped checks. Include upstream `npm test` results when validating reused components. A successful build alone does not establish offline or installed behavior.
+For each run, record the extension and UI revisions, platform, browser and version, fixture, exact commands, results and skipped checks. Include upstream `npm test` results when validating reused components. A successful build alone does not establish installed behavior.
 
 ## Validation
 
-The original POC passed 516 unit tests and 72 Playwright tests. These results predate the current UI pin. Browser checks covered mixed ordinary and playback siblings, group queries and offline reopening after removing source files. For the current release, follow [the development and test instructions](../../CONTRIBUTING.md) and [backend acceptance checks](SDS_BACKEND_SPECIFICATION.md#acceptance).
+The original POC passed 516 unit tests and 72 Playwright tests. These results predate the current UI pin. Browser checks covered mixed ordinary and playback siblings and group queries. For the current release, follow [the development and test instructions](../../CONTRIBUTING.md) and [backend acceptance checks](SDS_BACKEND_SPECIFICATION.md#acceptance).
 
 `npx tsx scripts/benchmark-system-analyzer.ts` measured a 4 MiB/128-block live fixture with 2,096,640 observations, 20 refresh/request cycles, a 0.1-second viewport and 1,024 CSS pixels: open 13.55 ms, median viewport 1.70 ms, maximum 6.23 ms, maximum adapter JSON 4,268 bytes, peak RSS 101,842,944 bytes (growth 26,013,696), peak heap 12,221,368 bytes (growth 3,325,568). These measurements describe this fixture/environment and do not establish production performance thresholds.
 
@@ -81,4 +77,4 @@ The original POC passed 516 unit tests and 72 Playwright tests. These results pr
 
 The Windows POC bundles the explicitly selected nightly toolbox `v3.1.0-35-g49b798a`. The toolbox came from workflow `build_sds-toolbox.yml`, run `47003356989` (31), commit `49b798a80b51235e1104e835023ecd8c89edf931`, artifact `15671251253`. Its archive digest and four executable hashes are recorded in [toolbox provenance](../toolbox-poc-provenance.json). The stable release manifest pin is retained; the release `3.2.0` was not available during this POC validation.
 
-Packaging checks require the Analyzer, report and worker bundles, fonts and licenses. Windows packages include all four nightly executables.
+Packaging checks require the Analyzer and worker bundles, fonts and licenses. Windows packages include all four nightly executables.
