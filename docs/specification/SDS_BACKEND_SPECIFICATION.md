@@ -98,11 +98,23 @@ Discard superseded results. Distinguish an empty result from a failed read.
 | Playback | Play, pause or seek within the viewer session independently of SDSIO target playback. |
 | Analysis | Calculate statistics and derived signals from original observations. |
 
+## CSV and TSV exports
+
+For exports from the SDS View and SDS Data View, run the bundled `sds-convert`
+executable as a global VS Code process task, just like `sds-check`. Pass arguments
+directly to the executable. Always reveal a new integrated terminal for each task.
+
+Wait for successful conversion before saving the CSV or generating TSV from it.
+Preserve sample timestamps. In the SDS Data View, export only the selected signals
+and include samples at both time bounds. Exclude speech prompts from tables.
+
+Report a missing executable, task startup failure or nonzero exit code in VS Code.
+Do not fall back to an internal converter. Failed or cancelled exports must leave no partial output.
+
 ## Portable reports
 
 Export all opened streams, including hidden streams and data outside the visible interval.
 Preserve timing, metadata, sample order and the inputs needed for analysis.
-Table exports use the selected signals and inclusive time bounds.
 
 ### Offline execution and export safety
 

@@ -19,6 +19,10 @@ Timeline UI control fills the panel, resizes with it and provides all in-panel c
 The extension connects the control to the SDS backend in local and remote sessions
 and handles file selection, diagnostics and native file dialogs.
 
+The extension provides [CSV and TSV exports](SDS_BACKEND_SPECIFICATION.md#csv-and-tsv-exports)
+through VS Code commands. Each conversion opens a new integrated terminal
+showing the `sds-convert` command and its output.
+
 Show the recording label in the editor tab title. Use VS Code progress indicators
 during loading and validation. Report connection failures and other runtime errors
 through VS Code notifications and the **Arm SDS** output channel.

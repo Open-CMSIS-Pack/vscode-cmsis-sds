@@ -38,6 +38,8 @@ All times below are in seconds. Interval ends are exclusive.
 | A6 | Hide a configured stream and one value in D2. Close and reopen the editor. Restore both selections. | Only the matching `display` and `hide-values` settings change. Selections survive reopening. Restoring defaults removes the overrides. |
 | A7 | Open D1 without tags. Choose **Add stream tag file** from the stream heading menu. Add a point at tick 10 and an interval from 10 to 14. Reopen. | The stream tag lane appears in the matching panel on creation. It shows the point and interval at the matching times. Existing files are preserved. |
 | A8 | Export the D2 gyroscope table to CSV and TSV. Hide that stream, zoom in and export HTML. Open only the HTML offline. | Both tables contain readings 21 and 22 in order. All five streams remain available offline. Revealing the gyroscope restores both values without network requests. |
+| A8a | Export D1 to CSV from the SDS View. Repeat A8 from the SDS Data View. Use paths with spaces. | Each conversion runs the bundled `sds-convert` as a VS Code process task. A new integrated terminal opens automatically and shows the command and output, as for `sds-check`. |
+| A8b | Cancel a running conversion. Repeat with a missing executable and a converter that exits with a nonzero code. | VS Code reports each failure. No internal converter runs. No partial file remains and an existing destination stays unchanged. |
 | A9 | Open two independent recordings. Change the configuration for one editor during a read. | The affected editor closes and prompts for reopening. The other session remains usable. Late results do not appear in the new session. |
 
 After each test, compare recording and metadata bytes with the originals. Exclude deliberate fixture

@@ -157,7 +157,7 @@ and type **SDS** to find commands that apply without a selected Tree View item.
 | Open SDS in System Analyzer | Open numeric, audio, image, or video data in the shared System Analyzer; prompt for a file when none is selected. |
 | Open System Analyzer | Select an SDS file for System Analyzer. View the selected stream or its configured recording set. The Export menu offers interactive HTML, CSV and TSV files. |
 | Check Data File | Run the extension's bundled SDS Check on the selected SDS file. Results appear in a task terminal. |
-| Export SDS to CSV | Decode the selected SDS file using its metadata and save the data as CSV. |
+| Export SDS to CSV | Run the bundled `sds-convert` task on the selected SDS file and its metadata. |
 | Create / Edit Metadata (YAML) | Create a metadata template when needed and open the stream's metadata file in the editor. |
 | Open Metadata Information | Open the existing metadata file associated with an SDS stream group. |
 | Delete SDS File | Confirm and permanently delete the selected SDS file, then refresh the SDS Data view. |
@@ -170,6 +170,11 @@ For recordings in the active project, **Create / Edit Metadata (YAML)** and **Ex
 `<stream>.sds.yml` in the matching subdirectory under `metadir`, then directly under `metadir`, then beside the
 recording. If no file exists, the editor creates one at the first location. Without `metadir`, both commands
 use the recording directory. CSV export requires an existing metadata file.
+
+CSV and TSV exports open a new VS Code terminal for each `sds-convert csv` task.
+The terminal shows the command and its output. Terminate the task to cancel conversion.
+The SDS Data View applies the selected signals and time range to the converted data
+and saves the result as CSV or TSV.
 
 ### View SDS data
 
