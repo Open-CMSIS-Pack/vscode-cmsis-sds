@@ -1,4 +1,5 @@
 // generated with AI
+import { imagePixels } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import { randomFillSync } from 'node:crypto';
 import { once } from 'node:events';
@@ -257,20 +258,6 @@ const rasterMetadata = `sds:
   content:
     - video: {pixel_format: RGB888, width: 2, height: 1, stride_bytes: 8, fps: 4, codec: raw}
 `;
-
-function imagePixels(page: import('@playwright/test').Page, result: unknown) {
-    return page.evaluate(async src => {
-        const image = new Image();
-        image.src = src;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(image, 0, 0);
-        return Array.from(ctx.getImageData(0, 0, image.width, image.height).data);
-    }, String(field(result, 'src')));
-}
 
 test('packaged raw video produces browser-decodable frames and cropped filmstrip items without filling gaps', async ({ page }) => {
     const first = record(8, 16);

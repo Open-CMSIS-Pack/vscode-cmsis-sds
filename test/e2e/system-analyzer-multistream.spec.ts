@@ -1,5 +1,5 @@
 // generated with AI
-import { recordingVisual } from './recordingVisual';
+import { imagePixels, recordingVisual } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sdsProjectSourceOptions } from '../../src/backend/sdsSourceOptions';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
-import { createReportService } from '../../src/backend/reportService';
+import { createReportService, writeSystemAnalyzerTable } from '../../src/backend/reportService';
 import { buildSystemAnalyzerHtml } from '../../src/viewer/systemAnalyzerHtml';
 
 const root = path.resolve(__dirname, '../..');
@@ -47,6 +47,10 @@ async function fixture(directory: string, members = baseMembers) {
     for (const prefix of ['accel', 'gyro']) await fs.writeFile(path.join(directory, prefix + '.sds.yml'),
         'sds:\n  sample-frequency: 2\n  content:\n    - {value: reading, type: uint8_t}\n');
     await fs.writeFile(path.join(directory, 'camera.sds.yml'), 'sds:\n  content:\n    - image: {pixel_format: RAW8, width: 1, height: 1}\n');
+    for (const prefix of ['accel', 'gyro', 'camera']) {
+        const filename = path.join(directory, prefix + '.sds.yml');
+        files.set(filename, await fs.readFile(filename));
+    }
     return files;
 }
 function stream(catalogue: Catalogue, filename: string) {
@@ -138,6 +142,36 @@ for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, lab
     });
 }
 
+test('D2 A3 missing explicit metadata isolates one error and preserves the other streams', async ({ page }, info) => {
+    const directory = info.outputPath('mixed');
+    const originals = await fixture(directory);
+    const file = path.join(directory, baseMembers[4]);
+    const missing = path.join(directory, 'missing.sds.yml');
+    const members = streamLabels(baseMembers);
+    for (const explicit of [false, true]) {
+        const backend = createFileSdsBackend(root, file, { ...project(directory)(file), ...(explicit && { metadataPath: missing }) });
+        try {
+            const { token } = await backend.openView();
+            const catalogue = await backend.getCatalogue(token) as Catalogue;
+            expect(catalogue.streams.map(s => s.label).sort()).toEqual([...members].sort());
+            const inspect = (label: string) => backend.call('inspect', { streamId: stream(catalogue, label).id, time: 0 }, token);
+            if (explicit) {
+                expect(stream(catalogue, 'unknown')).toMatchObject({
+                    status: 'error', diagnostics: [{ severity: 'error', message: expect.stringContaining('missing.sds.yml') }],
+                });
+            } else {
+                await expect(inspect('unknown')).resolves.toMatchObject({ records: [{ data_size: 5 }] });
+            }
+            for (const [index, reading] of [11, 31, 21].entries()) {
+                await expect(inspect(members[index])).resolves.toMatchObject({ records: [{ reading }, { reading: reading + 1 }] });
+            }
+            const camera = await inspect('camera') as { image: unknown };
+            expect(await imagePixels(page, camera.image)).toEqual([77, 77, 77, 255]);
+        } finally { await backend.dispose(); }
+    }
+    for (const [filename, bytes] of originals) expect(await fs.readFile(filename)).toEqual(bytes);
+});
+
 test('A1a and A1b: the catalogue and export include only the selected recording set', async ({}, info) => {
     const directory = info.outputPath('recording');
     await fixture(directory);
@@ -170,7 +204,6 @@ test('normal report export retains every grouped stream and renders alone offlin
     await fs.mkdir(path.dirname(output), { recursive: true });
     await createReportService(root, undefined, project(directory)).createReport({ recording: path.join(directory, baseMembers[2]), output });
     for (const [filename, bytes] of originals) { expect(await fs.readFile(filename)).toEqual(bytes); await fs.unlink(filename); }
-    for (const prefix of ['accel', 'gyro', 'camera']) await fs.unlink(path.join(directory, prefix + '.sds.yml'));
     const errors: string[] = [], network: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
@@ -179,6 +212,17 @@ test('normal report export retains every grouped stream and renders alone offlin
     await expect(page.locator('#viewer canvas').first()).toBeVisible();
     const capture = await page.locator('#capture').evaluate(element => JSON.parse(element.textContent!).capture) as Capture;
     expect(capture.catalogue.streams.map(item => item.label).sort()).toEqual([...members].sort());
+    // A8. The portable capture must still contain both readings after the originals are gone.
+    const gyroId = stream(capture.catalogue, 'gyro').id;
+    const signalIds = capture.catalogue.signals.filter(signal => signal.streamId === gyroId).map(signal => signal.id);
+    for (const format of ['csv', 'tsv'] as const) {
+        const table = info.outputPath('gyro.' + format);
+        await writeSystemAnalyzerTable(root, table, capture, format, { signalIds });
+        const rows = (await fs.readFile(table, 'utf8')).trimEnd().split(/\r?\n/).slice(1);
+        expect(rows.map(row => row.split(format === 'csv' ? ',' : '\t').slice(0, 4))).toEqual([
+            ['0', 'gyro', 'reading', '21'], ['0.5', 'gyro', 'reading', '22'],
+        ]);
+    }
     for (const filename of members) {
         const item = stream(capture.catalogue, filename), signal = capture.catalogue.signals.find(signal => signal.streamId === item.id)!;
         const lane = filename === members[3] ? page.getByLabel(`${filename} timeline`, { exact: true }) : page.locator(`[data-track="${signal.id}"]`);

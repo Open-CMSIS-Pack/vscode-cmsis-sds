@@ -1,4 +1,5 @@
 // generated with AI
+import { imagePixels } from './recordingVisual';
 import { test, expect } from '@playwright/test';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
@@ -70,6 +71,14 @@ for (const scenario of ['native actions', 'video', 'unhosted still', 'live playb
                 else if (files.has(name)) await route.fulfill({ path: path.join(assets, name.slice(1)) });
                 else await route.fulfill({ status: 404 });
             });
+            if (scenario === 'video') {
+                // D4 / A5. Identical pixels make the frame start time essential to identify frame two.
+                const frame = (time: number) => backend.call('media', { streamId: 'sds', action: 'image', time }, binding.token);
+                const second = await frame(0.75);
+                expect(second).toMatchObject({ time: 0.5, width: 2, height: 1 });
+                expect(await imagePixels(page, second)).toEqual([250, 10, 20, 255, 250, 10, 20, 255]);
+                await expect(frame(2)).resolves.toBeNull();
+            }
             await page.goto(url);
             await expect.poll(() => methods).toContain('inspect');
             if (analysis) {
@@ -129,6 +138,7 @@ for (const scenario of ['native actions', 'video', 'unhosted still', 'live playb
             expect(events).not.toContain('addTagFile');
             await page.goto('about:blank');
             expect(await fs.readFile(recording)).toEqual(expectedBytes);
+            expect(await fs.readFile(metadataPath, 'utf8')).toBe(metadata);
             expect((await fs.readdir(directory)).sort()).toEqual(['fixture.sds', 'fixture.sds.yml']);
         } finally {
             await page.goto('about:blank').catch(() => {}); await backend.dispose();

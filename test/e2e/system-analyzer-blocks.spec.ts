@@ -64,6 +64,70 @@ async function probe(directory: string) {
     return recording;
 }
 
+test('D1 A2 static inspection steps from the previous block to the next and back', async ({}, info) => {
+    const directory = info.outputPath('static');
+    const recording = await probe(directory);
+    const metadata = path.join(directory, 'probe.sds.yml');
+    const original = await fs.readFile(metadata);
+    const backend = createFileSdsBackend(root, recording);
+    try {
+        const { token } = await backend.openView();
+        const inspect = (time: number) => backend.call('inspect', { streamId: 'sds', time }, token);
+        const first = { timeslot: 10, size: 2, records: [{ reading: 3 }] };
+        await expect(inspect(0.013)).resolves.toMatchObject(first);
+        const next = await backend.call('navigate', { time: 0.013, mode: 'next' }, token) as { time: number };
+        expect(next.time).toBe(0.014);
+        await expect(inspect(next.time)).resolves.toMatchObject({ timeslot: 14, size: 2, records: [{ reading: 9 }] });
+        const previous = await backend.call('navigate', { time: next.time, mode: 'previous' }, token) as { time: number };
+        expect(previous.time).toBe(0.010);
+        await expect(inspect(previous.time)).resolves.toMatchObject(first);
+    } finally { await backend.dispose(); }
+    expect(await fs.readFile(recording)).toEqual(Buffer.concat([block(10, 3), block(14, 9)]));
+    expect(await fs.readFile(metadata)).toEqual(original);
+});
+
+for (const finish of ['complete', 'truncated']) {
+    test('D5 A4 pending payload remains invisible until ' + finish, async ({}, info) => {
+        const directory = info.outputPath('live');
+        const recording = await probe(directory);
+        const metadata = path.join(directory, 'probe.sds.yml');
+        const original = await fs.readFile(metadata);
+        const backend = createFileSdsBackend(root, recording, { live: true });
+        const append = block(18, 12);
+        try {
+            const { token } = await backend.openView();
+            const inspect = (time: number) => backend.call('inspect', { streamId: 'sds', time }, token);
+            await fs.appendFile(recording, append.subarray(0, 9));
+            // Wait for the reader to observe the partial block before testing that it is withheld.
+            await expect.poll(() => backend.getCatalogue(token)).toMatchObject({
+                diagnostics: [{ severity: 'info', byteOffset: 20, timeslot: 18 }],
+            });
+            await expect(inspect(0.010)).resolves.toMatchObject({ timeslot: 10, records: [{ reading: 3 }] });
+            await expect(inspect(0.018)).resolves.toMatchObject({ timeslot: 14, records: [{ reading: 9 }] });
+            await expect(backend.call('navigate', { time: 0.014, mode: 'next' }, token)).resolves.toBeNull();
+            if (finish === 'complete') {
+                await fs.appendFile(recording, append.subarray(9));
+                await expect.poll(() => inspect(0.018)).toMatchObject({
+                    time: 0.018, timeslot: 18, blockCount: 3, size: 2, records: [{ reading: 12 }],
+                });
+                await backend.finalizeSource();
+                const capture = await backend.call('exportCapture', {}, token);
+                expect(capture).toMatchObject({ streams: [{ blocks: [
+                    { timeslot: 10 }, { timeslot: 14 }, { timeslot: 18, records: [{ reading: 12 }] },
+                ] }] });
+            } else {
+                await expect(backend.finalizeSource()).rejects.toThrow(/finalized.*incomplete trailing block/);
+                await expect(backend.getCatalogue(token)).resolves.toMatchObject({
+                    diagnostics: [{ severity: 'error', byteOffset: 20, timeslot: 18 }],
+                });
+            }
+        } finally { await backend.dispose(); }
+        const tail = finish === 'complete' ? append : append.subarray(0, 9);
+        expect(await fs.readFile(recording)).toEqual(Buffer.concat([block(10, 3), block(14, 9), tail]));
+        expect(await fs.readFile(metadata)).toEqual(original);
+    });
+}
+
 test('D1 D5 inspect previous block and expose only a completed live append', async ({}, info) => {
     const recording = await probe(info.outputPath('live'));
     const backend = createFileSdsBackend(root, recording, { live: true });
