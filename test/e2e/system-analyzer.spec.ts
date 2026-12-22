@@ -683,6 +683,13 @@ test('live viewport snapshots retain graph values and ranges across refresh', as
 test('live numeric worker revises complete payloads and metadata and recovers from errors', async () => {
     const file = test.info().outputPath('numeric.p.sds');
     const metadataPath = test.info().outputPath('numeric.sds.yml');
+    // Each expected revision represents one complete edit. An in-place rewrite can
+    // expose a transient empty file to the polling worker and add a spurious revision.
+    async function publishMetadata(text: string) {
+        const staged = metadataPath + '.tmp';
+        await fs.writeFile(staged, text);
+        await fs.rename(staged, metadataPath);
+    }
     const first = record(100, 5);
     first.writeInt16LE(12, 10);
     const second = Buffer.from(first);
@@ -691,7 +698,7 @@ test('live numeric worker revises complete payloads and metadata and recovers fr
     await fs.mkdir(path.dirname(file), { recursive: true });
     const classifiedMetadata = numericMetadata.replace('  content:', '  classes:\n    - {class: object, values: {0: car}}\n  content:')
         .replace('type: uint8_t', 'type: uint8_t\n      class: object');
-    await fs.writeFile(metadataPath, classifiedMetadata);
+    await publishMetadata(classifiedMetadata);
     await fs.writeFile(file, Buffer.concat([first, second.subarray(0, 11)]));
     const streamName = 'Configured live measurements';
     const backend = createSdsBackend(root, { filePath: file, format: 'live-numeric', metadataPath, streamName });
@@ -755,7 +762,7 @@ test('live numeric worker revises complete payloads and metadata and recovers fr
             expect(await cursor(2)).toMatchObject({ result: { time: 2, value: -5 } });
 
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, numericMetadata.replace('Measurements', 'Renamed in metadata').replace('scale: 0.5', 'scale: 2'));
+            await publishMetadata(numericMetadata.replace('Measurements', 'Renamed in metadata').replace('scale: 0.5', 'scale: 2'));
             expect(await updated).toMatchObject({ dataRevision: 6, catalogue: { streams: [{ blockCount: 2, label: streamName }],
                 tree: [{ label: streamName }] } });
             expect(await cursor(2)).toMatchObject({ result: { time: 2, value: -17 } });
@@ -767,26 +774,26 @@ test('live numeric worker revises complete payloads and metadata and recovers fr
             expect(await cursor(2)).toMatchObject({ type: 'error', code: 'readFailed' });
 
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, numericMetadata.replace('sample-frequency: 8', 'sample-frequency: 0'));
+            await publishMetadata(numericMetadata.replace('sample-frequency: 8', 'sample-frequency: 0'));
             expect(await updated).toMatchObject({ dataRevision: 8, catalogue: { streams: [{ status: 'error',
                 diagnostics: [{ message: expect.stringContaining('sds.sample-frequency') }] }] } });
 
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, numericMetadata);
+            await publishMetadata(numericMetadata);
             expect(await updated).toMatchObject({ dataRevision: 9, catalogue: { range: { start: 1, end: 2 } } });
             expect(await cursor(2)).toMatchObject({ result: { time: 2, value: -5 } });
 
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, `# Formatting-only change\n${numericMetadata}`);
+            await publishMetadata(`# Formatting-only change\n${numericMetadata}`);
             await fs.appendFile(file, Buffer.alloc(1));
             expect(await updated).toMatchObject({ dataRevision: 9, catalogue: { streams: [{
                 diagnostics: [{ message: expect.stringMatching(/1 of 8 bytes.*Validated 2 complete blocks/) }] }] } });
 
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, classifiedMetadata);
+            await publishMetadata(classifiedMetadata);
             expect(await updated).toMatchObject({ dataRevision: 10 });
             updated = catalogue('catalogue');
-            await fs.writeFile(metadataPath, classifiedMetadata.replace('0: car', '0: bus'));
+            await publishMetadata(classifiedMetadata.replace('0: car', '0: bus'));
             expect(await updated).toMatchObject({ dataRevision: 11 });
             expect(await cursor(2, 'content:state')).toMatchObject({ result: { value: 0, display: '0 (bus)' } });
         } finally { socket.close(); }
