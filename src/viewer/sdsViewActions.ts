@@ -16,11 +16,11 @@
 
 // generated with AI
 
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { ConfirmationRequired, createTagFile, editStream, readPresentation, streamFiles, type StreamEdit } from './sdsPresentation';
+import { buildFrameHtml } from './systemAnalyzerHtml';
 import { parseSdsRecordingName } from '../sds/fileNames';
 
 let edits = Promise.resolve();
@@ -51,15 +51,7 @@ export function attachViewActions(panel: vscode.WebviewPanel, files: string[], c
             frames.delete(id);
             if (!disposed) { void panel.webview.postMessage({ type: 'frameClosed', streamId: id }); }
         });
-        const nonce = randomBytes(16).toString('hex');
-        child.webview.html = `<!doctype html><html><head>
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'nonce-${nonce}'">
-            </head><body><img alt="Selected frame" src="${src}">
-            <script nonce="${nonce}">const frame = document.querySelector('img');
-            addEventListener('message', ({data}) => {
-                frame.hidden = !data.src;
-                if (data.src) frame.src = data.src;
-            });</script></body></html>`;
+        child.webview.html = buildFrameHtml(src);
         // Move only the new frame editor. Never move an editor the user switched to.
         try {
             if (!child.active) { throw new Error('Could not activate the image editor.'); }

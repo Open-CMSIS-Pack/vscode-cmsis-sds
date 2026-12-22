@@ -21,6 +21,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { buildFrameHtml } from '../../src/viewer/systemAnalyzerHtml';
 import { createReportService } from '../../src/backend/reportService';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
 
@@ -221,6 +222,29 @@ test('D10 inspect all numeric records without duplicating the first or dropping 
     await records.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await expect(records.getByRole('cell', { name: '300', exact: true })).toBeVisible();
     await expect(page.locator('.sv-xy-lane')).toHaveCount(0);
+});
+
+test('the floating image keeps native dimensions, scrolls and clears gaps under VS Code styling', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 });
+    const src = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2048;
+        canvas.height = 640;
+        return canvas.toDataURL();
+    });
+    // VS Code injects a responsive image rule into each webview before the document styles.
+    await page.setContent(buildFrameHtml(src).replace('<head>', '<head><style>img { max-width: 100% }</style>'));
+    const image = page.getByAltText('Selected frame');
+    await expect(image).toBeVisible();
+    expect(await image.evaluate(el => [el.clientWidth, el.clientHeight])).toEqual([2048, 640]);
+    expect(await page.evaluate(() => {
+        scrollTo(100, 100);
+        return [scrollX, scrollY];
+    })).toEqual([100, 100]);
+    await page.evaluate(() => window.postMessage({ src: null }));
+    await expect(image).toBeHidden();
+    await page.evaluate(src => window.postMessage({ src }), src);
+    await expect(image).toBeVisible();
 });
 
 test('V4 and D11 synchronize marker-selected frames across overlapping streams and blank the gap', async ({ page }, info) => {

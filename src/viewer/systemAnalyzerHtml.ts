@@ -24,6 +24,23 @@ function attribute(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+export function buildFrameHtml(src: string): string {
+    const nonce = randomBytes(16).toString('hex');
+    return `<!doctype html><html><head>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'">
+        <style nonce="${nonce}">
+            body { margin: 0; padding: 0; overflow: auto; }
+            body img { max-width: none; max-height: none; }
+            body img:not([hidden]) { display: block; }
+        </style>
+        </head><body><img alt="Selected frame" src="${attribute(src)}">
+        <script nonce="${nonce}">const frame = document.querySelector('img');
+        addEventListener('message', ({data}) => {
+            frame.hidden = !data.src;
+            if (data.src) frame.src = data.src;
+        });</script></body></html>`;
+}
+
 export interface SystemAnalyzerRestoreState {
     version: 1;
     filePath: string;
