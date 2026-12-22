@@ -71,7 +71,7 @@ export function parseTags(text: string) {
             (tag.class !== undefined && (typeof tag.class !== 'string' || !tag.class.trim()))) {
             throw new Error('Check tag timeslot, class and value.');
         }
-        if (end !== undefined && (!Number.isSafeInteger(end) || end <= tick)) { throw new Error('Invalid tag interval.'); }
+        if (end !== undefined && (!Number.isSafeInteger(end) || end <= tick)) { throw new Error('Invalid tag interval. Set end-timeslot after timeslot.'); }
         return { tick: tick as number, value: labels.join(', '), ...(end === undefined ? {} : { end: end as number }),
             ...(tag.class === undefined ? {} : { className: tag.class as string, labels: labels as string[] }) };
     });

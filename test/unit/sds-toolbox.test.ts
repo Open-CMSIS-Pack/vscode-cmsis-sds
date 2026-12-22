@@ -82,7 +82,7 @@ describe('SDS-Toolbox assets', () => {
         vi.spyOn(GitHubReleaseAsset.prototype, 'copyTo').mockResolvedValue(archive);
         const asset = toolboxReleaseAsset(target, 'owner', 'repo', '3.2.0', 'test-token');
         expect(asset).toMatchObject({ subject: {
-            owner: 'owner', repo: 'repo', assetName: `sds-toolbox-${platform}-v3.2.0.${extension}`,
+            owner: 'owner', repo: 'repo', assetName: `sds-toolbox-${platform}-3.2.0.${extension}`,
             options: { token: 'test-token' },
         } });
         const destination = path.join(temporary, 'tools');
@@ -106,7 +106,7 @@ describe('SDS-Toolbox assets', () => {
     it('normalizes a v-prefixed release and matches only that version', () => {
         const asset = toolboxReleaseAsset('linux-x64', 'owner', 'repo', 'v3.2.0');
         expect(asset).toMatchObject({ subject: {
-            assetName: 'sds-toolbox-linux-amd64-v3.2.0.tar.gz',
+            assetName: 'sds-toolbox-linux-amd64-3.2.0.tar.gz',
             tag: /^v?(3\.2\.0)$/,
         } });
     });

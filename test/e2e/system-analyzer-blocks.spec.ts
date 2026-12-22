@@ -145,6 +145,24 @@ test('D1 D5 inspect previous block and expose only a completed live append', asy
     } finally { await backend.dispose(); }
 });
 
+test('no selection and a selectable zero-byte block produce no diagnostics', async ({}, info) => {
+    const directory = info.outputPath('empty-block');
+    const file = await probe(directory);
+    const empty = Buffer.alloc(8);
+    empty.writeUInt32LE(18);
+    await fs.appendFile(file, empty);
+    const backend = createFileSdsBackend(root, file, { preview: true });
+    try {
+        const { token } = await backend.openView();
+        await expect(backend.call('inspect', { streamId: 'sds', time: 0 }, token)).resolves.toBeNull();
+        await expect(backend.call('inspect', { streamId: 'sds', time: 0.018 }, token)).resolves.toMatchObject({
+            timeslot: 18, size: 0, blockNumber: 3,
+        });
+        const catalogue = await backend.getCatalogue(token) as { streams: Array<{ diagnostics?: unknown[] }> };
+        expect(catalogue.streams[0].diagnostics ?? []).toEqual([]);
+    } finally { await backend.dispose(); }
+});
+
 test('V2 offline tag lanes align with D1 and block commands preserve selection on hover', async ({ page, context }, info) => {
     const directory = info.outputPath('inputs'), recording = await probe(directory);
     const output = info.outputPath('probe.html');
@@ -161,6 +179,7 @@ test('V2 offline tag lanes align with D1 and block commands preserve selection o
     const stats = page.locator('.sv-statistics');
     await expect(stats).toContainText('slot: 10 block: 1 of 2 block-size: 2 bytes');
     await expect(page.getByLabel('Global tags')).toBeVisible();
+    await expect(page.locator('.codicon-warning, .codicon-error')).toHaveCount(0);
     await expect(page.getByLabel('Stream tags')).toBeVisible();
     const commands = page.getByRole('toolbar').getByRole('button');
     expect(await commands.evaluateAll(items => items.map(b => b.getAttribute('aria-label')))).toEqual([
@@ -237,6 +256,34 @@ test('V4 and D11 synchronize marker-selected frames across overlapping streams a
     await seek(2.25);
     await expect(images.nth(0)).toBeHidden();
     await expect(images.nth(1)).toBeVisible();
+
+    const play = page.getByRole('button', { name: 'Play / Pause a.1.sds', exact: true });
+    const playing = play.locator('.codicon-debug-pause');
+    const paused = play.locator('.codicon-play');
+    // The marker is past A's end. Playing A must restart at its beginning.
+    await play.click();
+    await expect(playing).toBeVisible();
+    await expect(images.nth(0)).toBeVisible();
+    await expect(images.nth(1)).toBeHidden();
+    await seek(1.1);
+    await expect(images.nth(1)).toBeVisible();
+    await expect(playing).toBeVisible();
+    await play.click();
+    await expect(paused).toBeVisible();
+    await seek(0.5);
+    await expect(images.nth(1)).toBeHidden();
+    await expect(paused).toBeVisible();
+    await play.click();
+    await expect(playing).toBeVisible();
+    await seek(2.25);
+    await expect(paused).toBeVisible();
+    await expect(images.nth(0)).toBeHidden();
+    await expect(images.nth(1)).toBeVisible();
+    await seek(1.5);
+    await play.click();
+    await expect(playing).toBeVisible();
+    await expect(paused).toBeVisible();
+    await expect(page.locator('.sv-ruler-title')).toHaveText(/Marker 2:0+\s+Cursor/);
 });
 
 test('D11 switching audio streams closes the previous output and image playback silences audio', async ({ page }, info) => {

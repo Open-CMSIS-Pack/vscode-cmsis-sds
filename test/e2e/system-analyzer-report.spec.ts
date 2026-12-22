@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createReportService, writeSystemAnalyzerTable } from '../../src/backend/reportService';
+import { createReportService, writeSystemAnalyzerReport, writeSystemAnalyzerTable } from '../../src/backend/reportService';
 
 const root = path.resolve(__dirname, '../..');
 function block(tick: number, data: number[]) {
@@ -45,6 +45,13 @@ for (const kind of ['numeric', 'image', 'audio']) {
             await expect(page.locator('#viewer canvas').first()).toBeVisible();
             await expect(page.locator('#analysis')).toContainText('<script>window.injected=true</script>');
             await expect(page.locator('#S1')).toContainText('<script>not executable</script>');
+            if (kind === 'numeric') {
+                await page.locator('#analysis a[href="#S1"]').click();
+                await expect(page.locator('#S1')).toBeInViewport();
+                await page.locator('#analysis a[href="#E1"]').click();
+                await page.locator('#E1 button').last().click();
+                await expect(page.locator('.sv-ruler-title')).toContainText('Marker 1:100');
+            }
             const responses = await page.evaluate(async (kind) => {
                 const embedded = JSON.parse(document.getElementById('capture')!.textContent!);
                 const source = JSON.parse(document.getElementById('backend')!.textContent!);
@@ -114,6 +121,45 @@ test('report cancellation and invalid references preserve an existing destinatio
         expect(await fs.readFile(output, 'utf8')).toBe('existing report');
         expect((await fs.readdir(directory)).sort()).toEqual(['report.html', 'source.0.sds']);
     } finally { await fs.rm(directory, { recursive: true, force: true }); }
+});
+
+test('failed and cancelled exports leave no temporary or partial files', async ({}, info) => {
+    const dir = info.outputPath('exports');
+    await fs.mkdir(dir);
+    const recording = path.join(dir, 'truncated.1.sds');
+    await fs.writeFile(recording, block(0, [1, 2]).subarray(0, 9));
+    for (const format of ['html', 'analysis', 'csv', 'tsv'] as const) {
+        const table = format === 'csv' || format === 'tsv';
+        const output = path.join(dir, format + (table ? '.' + format : '.html'));
+        const controller = new AbortController();
+        const options = { signal: controller.signal, ...(format === 'analysis' && { narrative: 'Evidence E1' }) };
+        const write = (capture: unknown) => format === 'csv' || format === 'tsv' ?
+            writeSystemAnalyzerTable(root, output, capture, format, {}, controller.signal) :
+            writeSystemAnalyzerReport(root, output, capture, options);
+        await fs.writeFile(output, 'previous');
+        const before = (await fs.readdir(dir)).sort();
+        if (!table) await expect(createReportService(root).createReport({ recording, output, ...options })).rejects.toThrow(/truncated/);
+        await expect(write({ streams: null })).rejects.toThrow();
+        // Interrupt serialization after two batches, or during evidence collection for analysis.
+        const samples = Array.from({ length: 2050 }, (_, time) => ({ time, value: time }));
+        Object.defineProperty(samples[2048], 'value', { enumerable: true, get() { controller.abort(); return 2048; } });
+        const capture = { label: 'cancel', streams: [{ label: 'test', signals: [{ id: 'x', label: 'x', samples }] }] };
+        await expect(write(capture)).rejects.toThrow();
+        expect(controller.signal.aborted).toBe(true);
+        expect(await fs.readFile(output, 'utf8')).toBe('previous');
+        expect((await fs.readdir(dir)).sort()).toEqual(before);
+        // Force publication to fail after a complete temporary write.
+        await fs.unlink(output);
+        await fs.mkdir(output);
+        const valid = { streams: [{ label: 'test', signals: [{ id: 'x', label: 'x', samples: [{ time: 0, value: 2 }] }] }] };
+        if (format === 'csv' || format === 'tsv') {
+            await expect(writeSystemAnalyzerTable(root, output, valid, format, {})).rejects.toThrow();
+        } else {
+            await expect(writeSystemAnalyzerReport(root, output, valid, options.narrative ? { narrative: options.narrative } : {})).rejects.toThrow();
+        }
+        expect((await fs.readdir(dir)).sort()).toEqual(before);
+        expect(await fs.readdir(output)).toEqual([]);
+    }
 });
 
 test('CSV and TSV exports use the selected channel and visible time interval', async ({}, info) => {

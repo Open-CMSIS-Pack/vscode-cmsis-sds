@@ -316,7 +316,7 @@ describe('activate integration wiring', () => {
                 expect(createWebviewPanelMock).toHaveBeenCalledOnce();
                 expect(createWebviewPanelMock.mock.calls[0].slice(0, 2)).toEqual(['arm-sds.systemAnalyzerPreview', 'System Analyzer']);
                 expect(createPreviewBackend).toHaveBeenCalledOnce();
-                expect(createPreviewBackend).toHaveBeenCalledWith(root, filePath, undefined,
+                expect(createPreviewBackend).toHaveBeenCalledWith(root, filePath, { preview: true },
                     expect.objectContaining({ files: expect.arrayContaining([filePath]) }));
                 expect(panel.webview.html).toContain('https://webview.invalid/assets/viewer.js');
                 expect(editor.window.showErrorMessage).not.toHaveBeenCalled();
@@ -496,7 +496,7 @@ describe('activate integration wiring', () => {
                 return;
             }
             expect(createPreviewBackend).toHaveBeenCalledWith(root, filePath,
-                configured ? { workdir, metadir: config.metadir, streamNames: config.streamNames, ...(streamChanged ? { streamName: 'camera' } : {}), ...(live && { live }) } : live ? { live } : undefined,
+                configured ? { preview: true, workdir, metadir: config.metadir, streamNames: config.streamNames, ...(streamChanged ? { streamName: 'camera' } : {}), ...(live && { live }) } : live ? { preview: true, live } : { preview: true },
                 expect.objectContaining({ files: expect.arrayContaining([filePath]) }));
             if (scenario === 'restored' || live || scenario === 'worker exited' || (settingsChanged && scenario !== 'settings changed during startup')) {
                 expect(panel.webview.options).toEqual({ enableScripts: true, localResourceRoots: [{ fsPath: path.join(root, 'out', 'system-analyzer', 'assets') }] });

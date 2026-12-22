@@ -215,6 +215,18 @@ jobs:
           name: e2e-report-${{ matrix.vsce_target }}
           path: e2e-report
 
+      - name: Build VSIX with the release toolbox for acceptance testing
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 309
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          npm run download-tools -- --target ${{ matrix.vsce_target }} --no-cache
+          npm run package -- --target ${{ matrix.vsce_target }} --out .work/acceptance.vsix
+
+      - name: Install VSIX and smoke-test the native release binaries
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 309
+        run: bash scripts/test-installed-sds.sh ${{ matrix.vsce_target }} .work/acceptance.vsix
+
       - name: Publish coverage report to QLTY
         if: >
           github.repository_owner == 'Open-CMSIS-Pack' &&

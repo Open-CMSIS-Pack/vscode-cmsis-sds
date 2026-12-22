@@ -73,7 +73,7 @@ artifacts.
 Supported targets are `win32-x64`, `linux-x64`, `linux-arm64`, and `darwin-arm64`.
 Windows ARM64 and Intel macOS downloads are not available; no cross-architecture fallback is used.
 
-[The downloader](scripts/download-tools.ts) selects `sds-toolbox-<platform>-v<version>.zip` on Windows
+[The downloader](scripts/download-tools.ts) selects `sds-toolbox-<platform>-<version>.zip` on Windows
 and `.tar.gz` on Linux/macOS. Nightly artifacts come from `build_sds-toolbox.yml` and are uploaded
 with `archive: false`, so the downloader preserves the original archive filename and format.
 It extracts to a temporary directory and copies the contents of `sds-toolbox-<platform>/bin` directly

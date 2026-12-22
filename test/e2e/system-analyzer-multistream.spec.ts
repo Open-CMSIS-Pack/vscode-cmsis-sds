@@ -8,7 +8,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sdsProjectSourceOptions } from '../../src/backend/sdsSourceOptions';
 import { createFileSdsBackend } from '../../src/backend/systemAnalyzer';
-import { createReportService, writeSystemAnalyzerTable } from '../../src/backend/reportService';
+import { createReportService, writeSystemAnalyzerReport, writeSystemAnalyzerTable } from '../../src/backend/reportService';
+import { readPresentation } from '../../src/viewer/sdsPresentation';
 import { buildSystemAnalyzerHtml } from '../../src/viewer/systemAnalyzerHtml';
 
 const root = path.resolve(__dirname, '../..');
@@ -142,6 +143,48 @@ for (const scenario of [{ selected: 0, label: 'capture.42' }, { selected: 2, lab
     });
 }
 
+test('D9 shows the error before statistics, preserves healthy lanes and keeps warnings separate', async ({ page }, info) => {
+    const directory = info.outputPath('diagnostics');
+    await fixture(directory);
+    const files = baseMembers.map(name => path.join(directory, name));
+    await fs.writeFile(path.join(directory, 'gyro.sds.yml'),
+        'sds:\n  sample-frequency: 2\n  content:\n    - {value: reading, type: uint32_t}\n');
+    const backend = createFileSdsBackend(root, files[2], { ...project(directory)(files[2]), preview: true });
+    let html = '';
+    const server = createServer((_request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(html); });
+    server.listen(0, '127.0.0.1'); await once(server, 'listening');
+    try {
+        const binding = await backend.openView();
+        const address = server.address();
+        if (!address || typeof address === 'string') throw new Error('No server address');
+        const url = 'http://127.0.0.1:' + address.port;
+        const presentation = readPresentation(files, 'sdsio:\n  streams:\n    - {name: accel, hide-values: [absent]}');
+        html = buildSystemAnalyzerHtml(binding, url, url, undefined, undefined, [], presentation);
+        await page.route(url + '/**', route => {
+            const name = new URL(route.request().url()).pathname.slice(1);
+            if (!name) return route.continue();
+            if (!['viewer.js', 'viewer.css', 'codicons/codicon.css', 'codicons/codicon.ttf'].includes(name)) return route.abort();
+            return route.fulfill({ path: path.join(root, 'out/system-analyzer/assets', name) });
+        });
+        await page.addInitScript(() => {
+            Object.assign(window, { acquireVsCodeApi: () => ({ postMessage() {}, setState() {} }) });
+        });
+        await page.goto(url);
+        const error = page.locator('.sv-statistics > .codicon-error:first-child');
+        await expect(error).toHaveCount(1);
+        await expect(error).toHaveAttribute('title', /gyro\.capture\.42\.sds.*payload.*tick 0.*byte 0.*producer/);
+        const warnings = page.locator('.sv-statistics[title*="absent"]');
+        await expect(warnings).toHaveCount(2);
+        await expect(warnings.locator('.codicon-error')).toHaveCount(0);
+        await expect(page.getByRole('cell', { name: '11', exact: true })).toBeVisible();
+        await info.attach('V1-stream-error', { body: await page.screenshot(), contentType: 'image/png' });
+        await page.locator('.sv-panel').filter({ has: error }).getByRole('button', { name: 'Stream actions' }).click();
+        await expect(page.getByText('Recording set', { exact: true })).toBeVisible();
+        await expect(page.getByText('Add stream tag file', { exact: true })).toBeVisible();
+        await info.attach('V1-heading-menu', { body: await page.screenshot(), contentType: 'image/png' });
+    } finally { await backend.dispose(); server.close(); }
+});
+
 test('D2 A3 missing explicit metadata isolates one error and preserves the other streams', async ({ page }, info) => {
     const directory = info.outputPath('mixed');
     const originals = await fixture(directory);
@@ -194,6 +237,47 @@ test('A1a and A1b: the catalogue and export include only the selected recording 
             await backend.dispose();
         }
     }
+});
+
+test('A8 exports a zoomed selection and restores the hidden gyroscope offline', async ({ page, context }, info) => {
+    const directory = info.outputPath('private-inputs'), originals = await fixture(directory);
+    const file = path.join(directory, baseMembers[2]);
+    const backend = createFileSdsBackend(root, file, project(directory)(file));
+    const output = info.outputPath('portable.html');
+    try {
+        const { token, url } = await backend.openView();
+        const capture = await backend.call('exportCapture', {}, token) as Capture;
+        const { catalogue } = capture;
+        const gyro = stream(catalogue, 'gyro').id;
+        const ids = catalogue.signals.filter(s => s.streamId === gyro).map(s => s.id);
+        for (const format of ['csv', 'tsv'] as const) {
+            const table = info.outputPath('gyro.' + format);
+            await writeSystemAnalyzerTable(root, table, capture, format, { signalIds: ids });
+        }
+        const visibleStreams = catalogue.streams.map(s => s.id).filter(id => id !== gyro);
+        await writeSystemAnalyzerReport(root, output, capture, {
+            state: { streamIds: visibleStreams, visibleStreams, start: 0.1, end: 0.2, cursor: 0.125, token, endpoint: url },
+        });
+        const html = await fs.readFile(output, 'utf8');
+        expect([token, url, directory].some(secret => html.includes(secret))).toBe(false);
+    } finally { await backend.dispose(); }
+    for (const [filename, bytes] of originals) { expect(await fs.readFile(filename)).toEqual(bytes); await fs.unlink(filename); }
+    for (const format of ['csv', 'tsv']) {
+        const rows = (await fs.readFile(info.outputPath('gyro.' + format), 'utf8')).trimEnd().split(/\r?\n/).slice(1);
+        expect(rows.map(row => row.split(format === 'csv' ? ',' : '\t')[3])).toEqual(['21', '22']);
+    }
+    const requests: string[] = [];
+    page.on('request', r => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
+    await context.setOffline(true);
+    await page.goto(pathToFileURL(output).href);
+    const names = page.locator('.sv-panel-name strong');
+    await expect(names).toHaveCount(4);
+    await expect(page.locator('.sv-ruler-title')).toContainText('Marker 0:125');
+    await page.getByRole('button', { name: 'Show gyro', exact: true }).click();
+    await expect(names).toHaveCount(5);
+    const gyro = page.locator('.sv-panel').filter({ has: page.getByText('gyro', { exact: true }) });
+    for (const value of ['21', '22']) await expect(gyro.getByRole('cell', { name: value, exact: true })).toBeVisible();
+    expect(requests).toEqual([]);
 });
 
 test('normal report export retains every grouped stream and renders alone offline', async ({ page, context }, info) => {

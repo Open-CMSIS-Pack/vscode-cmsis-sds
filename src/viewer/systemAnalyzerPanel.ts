@@ -90,7 +90,7 @@ export function registerSystemAnalyzerPreview(context: vscode.ExtensionContext, 
         panel.webview.options = options();
         panel.title = parseSdsRecordingName(path.basename(state.filePath))?.label ?? path.basename(state.filePath);
         const modules = getViewModules();
-        const backend = createFileSdsBackend(context.extensionPath, state.filePath, sourceOptions, group);
+        const backend = createFileSdsBackend(context.extensionPath, state.filePath, { ...sourceOptions, preview: true }, group);
         if (groupKey !== undefined) { openGroups.set(groupKey, { panel, members: memberSignature(group) }); }
         let events: vscode.Disposable | undefined;
         let diagnostics: vscode.Disposable | undefined;

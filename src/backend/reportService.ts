@@ -62,6 +62,15 @@ export async function writeSystemAnalyzerTable(extensionPath: string, output: st
         ...(end !== undefined && { end }) }, signal);
 }
 
+// Only the viewer's portable selection belongs in the file. A host event may also
+// carry connection details that must never be copied into an offline report.
+function portableSelection(state: unknown) {
+    if (!state || typeof state !== 'object') { return {}; }
+    const keys = ['streamIds', 'visibleStreams', 'signalIds', 'visibleSignals', 'shownViews',
+        'waveformRows', 'timelineLayers', 'timeSlotOverlays', 'start', 'end', 'cursor'];
+    return Object.fromEntries(Object.entries(state).filter(([key]) => keys.includes(key)));
+}
+
 export async function writeSystemAnalyzerReport(extensionPath: string, output: string, capture: unknown,
     options: Pick<ReportOptions, 'narrative' | 'sourceReferences' | 'signal' | 'state'> & { modules?: readonly string[]; presentation?: ReturnType<typeof readPresentation> } = {}): Promise<string> {
     if (typeof output !== 'string' || !path.isAbsolute(output) || path.extname(output).toLowerCase() !== '.html') {
@@ -80,7 +89,7 @@ export async function writeSystemAnalyzerReport(extensionPath: string, output: s
     const modules = validateViewModules(options.modules || []);
     const directory = path.join(extensionPath, 'out/system-analyzer');
     const writer: ReportWriter = createRequire(__filename)(path.join(directory, 'backend/report-writer.js'));
-    await writer.writeHtml(output, path.join(directory, 'assets'), capture, { ...options, modules,
+    await writer.writeHtml(output, path.join(directory, 'assets'), capture, { ...options, state: portableSelection(options.state), modules,
         viewerOptions: { title: 'System Analyzer', profile: 'sds', ...(options.presentation && { presentation: options.presentation }) },
     });
     return output;

@@ -16,12 +16,12 @@ function block(tick: number) {
     bytes[8] = 42;
     return bytes;
 }
-async function fixture(bytes: Buffer) {
+async function fixture(bytes: Buffer, preview = false) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sds-finalize-'));
     const filePath = path.join(directory, 'recording.sds');
     fs.writeFileSync(filePath, bytes);
     const notify = vi.fn(async () => {});
-    const source = await openSource({ filePath, format: 'live-data-size' }, { signal: new AbortController().signal, notify });
+    const source = await openSource({ filePath, format: 'live-data-size', ...(preview && { preview: true }) }, { signal: new AbortController().signal, notify });
     cleanup.push(async () => { await source.dispose(); fs.rmSync(directory, { recursive: true, force: true }); });
     if (!('finalize' in source)) { throw new Error('Expected live source'); }
     return { source, filePath, notify };
@@ -56,6 +56,16 @@ describe('authoritative live SDS finalization', () => {
         expect(() => source.inspect({ streamId: 'sds', time: 0 })).toThrow(/finalized/);
         expect(notify).toHaveBeenCalledWith('data', { resetPlayback: true });
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('keeps the verified prefix readable in a preview after finalization but rejects partial exports', async () => {
+        const { source } = await fixture(Buffer.concat([block(0), block(1000).subarray(0, 8)]), true);
+        await expect(source.finalize()).rejects.toMatchObject({ code: 'readFailed' });
+        expect(source.catalogue().streams[0].diagnostics).toMatchObject([
+            { severity: 'error', timeslot: 1000, byteOffset: 9, guidance: expect.stringMatching(/recapture/) },
+        ]);
+        expect(source.inspect({ streamId: 'sds', time: 0 })).toMatchObject({ size: 1 });
+        await expect(source.exportCapture({}, { signal: new AbortController().signal })).rejects.toThrow(/incomplete/);
     });
 
     it('allows only the trusted controller IPC command to finalize a source', async () => {

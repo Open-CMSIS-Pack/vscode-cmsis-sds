@@ -24,6 +24,7 @@ import { SDS_METADATA_EXTENSION } from '../sds/types';
 import type { SdsSourceOptions } from './sdsSource';
 
 export interface SdsFileBackendOptions extends SdsMetadataDirectories {
+    preview?: true;
     metadataPath?: string;
     streamName?: string;
     streamNames?: ReadonlySet<string>;
@@ -69,7 +70,7 @@ export function resolveSdsFileSourceOptions(filePath: string, options?: SdsFileB
     }
     const metadataPath = options?.metadataPath ?? sdsMetadataCandidates(filePath, SDS_METADATA_EXTENSION, options)
         .find(candidate => fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined);
-    const source = { filePath, ...(options?.metadir === undefined ? {} : { metadir: options.metadir }), ...(options?.streamName === undefined ? {} : { streamName: options.streamName }) };
+    const source = { filePath, ...(options?.preview && { preview: options.preview }), ...(options?.metadir === undefined ? {} : { metadir: options.metadir }), ...(options?.streamName === undefined ? {} : { streamName: options.streamName }) };
     return metadataPath === undefined ? { ...source, format: options?.live ? 'live-data-size' : 'standalone-data-size' } :
         { ...source, format: options?.live ? 'live-metadata' : 'static-metadata', metadataPath };
 }

@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
-import { decodeRecordFrame, indexSdsRecords, sdsFrameTimestamp } from '../sds/parser';
+import { decodeRecordFrame, indexSdsRecords, scanSdsRecordIndex, sdsFrameTimestamp } from '../sds/parser';
 import { LiveSdsIndex, readLiveSdsIndex } from './sdsLiveIndex';
 import { readSdsLayout } from './sdsNumericLayout';
 import { sdsDataTypeSize } from '../sds/types';
@@ -38,7 +38,7 @@ const maxViewportPayloadBytes = 8 * 1024 * 1024;
 const imageSignalId = 'image';
 const speechSignalId = 'info:speech-prompts';
 
-export type SdsFileSourceOptions = { filePath: string; streamName?: string; metadir?: string } & (
+export type SdsFileSourceOptions = { preview?: true; filePath: string; streamName?: string; metadir?: string } & (
     { format: 'standalone-data-size' | 'live-data-size' } |
     { format: 'static-numeric' | 'static-metadata' | 'live-numeric' | 'live-metadata'; metadataPath: string }
 );
@@ -133,7 +133,7 @@ export async function openFileSource(options: SdsFileSourceOptions, context: Sou
     }
 
     const filePath = path.normalize(options.filePath);
-    if (options.format === 'live-data-size') { return openLiveSource(filePath, streamName, context, undefined, metadir); }
+    if (options.format === 'live-data-size') { return openLiveSource(filePath, streamName, context, undefined, metadir, options.preview); }
     if (options.format === 'live-numeric' || options.format === 'live-metadata') {
         requireMetadataPath(options.metadataPath);
         return openLiveSource(filePath, streamName, context, () => {
@@ -142,26 +142,70 @@ export async function openFileSource(options: SdsFileSourceOptions, context: Sou
                 fail('Expected a numeric SDS layout.', 'unsupportedFormat');
             }
             return layout;
-        }, metadir);
+        }, metadir, options.preview);
     }
+    try {
+        return await openStaticSource(options, filePath, context);
+    } catch (cause) {
+        context.signal.throwIfAborted();
+        if (!options.preview) { throw cause; }
+        return createReader(filePath, streamName, [], undefined, undefined, undefined, [], fileDiagnostic(filePath, cause));
+    }
+}
+
+function fileDiagnostic(filePath: string, cause: unknown): StreamDiagnostic {
+    const metadata = cause instanceof Error && 'diagnosticFile' in cause && typeof cause.diagnosticFile === 'string' ? cause.diagnosticFile : undefined;
+    const guidance = metadata ? 'Check the metadata path and permissions. Correct the indicated YAML field using sds.schema.json.' :
+        'Check the recording path, work directory and file permissions, then reopen the recording.';
+    return { severity: 'error', file: metadata ?? filePath, guidance, message: cause instanceof Error ? cause.message : String(cause) };
+}
+
+function previewIndex(filePath: string) {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+        const { records, pendingTail, next } = scanSdsRecordIndex(fd, undefined, maxStaticRecords);
+        if (!pendingTail) { return { records }; }
+        const { kind, available, required } = pendingTail;
+        const issue: StreamDiagnostic = {
+            severity: 'error', file: filePath, byteOffset: next.offset,
+            message: `Incomplete SDS ${kind} (${available} of ${required} bytes available).`,
+            guidance: 'Check the data transfer or recapture the recording.',
+        };
+        if (kind === 'payload') {
+            const tick = Buffer.alloc(4);
+            if (fs.readSync(fd, tick, 0, tick.length, next.offset) === tick.length) { issue.timeslot = tick.readUInt32LE(); }
+        }
+        return { records, issue };
+    } finally { fs.closeSync(fd); }
+}
+
+async function openStaticSource(options: SdsFileSourceOptions, filePath: string, context: SourceContext) {
+    const { streamName, metadir } = options;
     const checkRecording = staticFileGuard(filePath);
     const checkMetadata = (() => {
         if (options.format !== 'static-numeric' && options.format !== 'static-metadata') { return () => {}; }
         requireMetadataPath(options.metadataPath);
         try { return staticFileGuard(options.metadataPath); } catch (error) {
-            throw new Error(`Cannot load SDS metadata ${options.metadataPath}: ${error instanceof Error ? error.message : String(error)}`);
+            throw Object.assign(new Error(`Cannot load SDS metadata ${options.metadataPath}: ${error instanceof Error ? error.message : String(error)}`),
+                { diagnosticFile: options.metadataPath });
         }
     })();
     const checkStatic = (fd?: number) => { checkRecording(fd); checkMetadata(); };
-    const records = indexSdsRecords(filePath, { maxRecords: maxStaticRecords });
+    const { records, issue } = options.preview ? previewIndex(filePath) :
+        { records: indexSdsRecords(filePath, { maxRecords: maxStaticRecords }), issue: undefined };
     const layout = options.format === 'static-numeric' || options.format === 'static-metadata' ? loadLayout(options.metadataPath, filePath) : undefined;
     if ((layout?.audio || layout?.raster) && options.format !== 'static-metadata') { fail('Expected a numeric SDS layout.', 'unsupportedFormat'); }
     const invalid = validateRecords(filePath, records, layout);
-    if (invalid) { throw new Error(invalid.message); }
-    const prompts = await loadSpeech(filePath, metadir, records, layout, context.signal);
+    if (invalid && !options.preview) { throw new Error(invalid.message); }
+    const prefix = invalid ? records.slice(0, invalid.index) : records;
+    const diagnostic: StreamDiagnostic | undefined = invalid ? {
+        severity: 'error', file: filePath, message: invalid.message, byteOffset: invalid.byteOffset, timeslot: invalid.timeslot,
+        guidance: invalid.guidance,
+    } : issue;
+    const prompts = await loadSpeech(filePath, metadir, prefix, layout, context.signal);
     context.signal.throwIfAborted();
     checkStatic();
-    return createReader(filePath, streamName, records, layout, undefined, checkStatic, prompts);
+    return createReader(filePath, streamName, prefix, layout, undefined, checkStatic, prompts, diagnostic);
 }
 
 /** A static reader must never combine its retained index/layout with changed input bytes. */
@@ -208,7 +252,8 @@ function recordTiming(records: ReturnType<typeof indexSdsRecords>, layout?: Retu
 
 function validateRecords(filePath: string, records: ReturnType<typeof indexSdsRecords>, layout?: ReturnType<typeof loadLayout>, start = 0) {
     const { tickFrequency, timeOf, frameCount, blockEnd } = recordTiming(records, layout);
-    const invalid = (index: number, reason: string) => ({
+    const invalid = (index: number, reason: string, guidance = 'Check the tick and sample rates and the block order at the producer.') => ({
+        guidance,
         index, byteOffset: records[index].dataOffset - 8, timeslot: records[index].timestamp,
         message: `${filePath}, block at byte ${records[index].dataOffset - 8}: ${reason}`,
     });
@@ -222,7 +267,9 @@ function validateRecords(filePath: string, records: ReturnType<typeof indexSdsRe
         if (dataSize > limit) { return invalid(i, `block exceeds the ${limit / 1024} KiB read limit`); }
         if (dataSize && (!Number.isInteger(frameCount(i)) || frameCount(i) < 0 ||
             (layout.raster && !layout.raster.fps && frameCount(i) !== 1))) {
-            return invalid(i, 'payload does not match the fixed header/content layout');
+            return invalid(i, 'payload does not match the fixed header/content layout', layout.audio || layout.raster ?
+                'Check the producer format, dimensions, channels, bit depth, stride and plane layout.' :
+                'Check header and content types against the producer layout.');
         }
         const last = blockEnd(i);
         const next = records[i + 1];
@@ -250,7 +297,7 @@ async function loadSpeech(filePath: string, metadir: string | undefined, records
     }, signal);
 }
 
-function createReader(filePath: string, streamName: string | undefined, records: ReturnType<typeof indexSdsRecords>, layout?: ReturnType<typeof loadLayout>, bytes?: Buffer, checkStatic: (fd?: number) => void = () => {}, prompts: SpeechPrompt[] = []) {
+function createReader(filePath: string, streamName: string | undefined, records: ReturnType<typeof indexSdsRecords>, layout?: ReturnType<typeof loadLayout>, bytes?: Buffer, checkStatic: (fd?: number) => void = () => {}, prompts: SpeechPrompt[] = [], issue?: StreamDiagnostic) {
     const sourceId = createHash('sha256').update(process.platform === 'win32' ? filePath.toLowerCase() : filePath).digest('hex');
     const title = path.basename(filePath);
     const label = streamName ?? layout?.name ?? title;
@@ -537,11 +584,14 @@ function createReader(filePath: string, streamName: string | undefined, records:
                 { inputs: axes.map(field => field!.signalId), label: '3D angular velocity' } : undefined;
             return {
                 sourceId, title, unit: 's', origin: 0, range,
+                ...(issue && { diagnostics: [issue] }),
                 capabilities: audio || image ? ['navigate', 'media', 'inspectPaging', 'statistics', 'timeSlot', 'transition'] : ['navigate', 'inspectPaging', 'statistics', 'timeSlot', 'transition'],
                 signals,
                 streams: [{
                     id: streamId, label, tickFrequency, ...(layout?.classes.length ? { classes: layout.classes } : {}),
-                    description: layout?.description, kind: audio ? 'audio' : image ? 'image' : 'values', ...range, blockCount: records.length,
+                    description: layout?.description, kind: audio ? 'audio' : image ? 'image' : 'values', ...range, blockCount: issue ? undefined : records.length,
+                    ...(issue && { diagnostics: [issue] }),
+                    ...(issue && !records.length && { status: 'error', error: issue.message }),
                     ...(vector3D ? { vector3D } : {}),
                     ...(audio ? { audio } : {}),
                     ...(image ? { image: { pixelFormat: image.pixelFormat, width: image.width, height: image.height } } : {}),
@@ -635,7 +685,7 @@ function createReader(filePath: string, streamName: string | undefined, records:
             const recordOffset = paged ? params.recordOffset as number : 0;
             if (recordOffset > recordCount) { fail('recordOffset exceeds the inspected record count.', 'invalidRequest'); }
             const count = paged ? Math.min(params.recordLimit as number, recordCount - recordOffset) : recordCount;
-            const block = { streamId, time: timeOf(i), timeslot: timestamp, size: dataSize, blockNumber: i + 1, blockCount: records.length, byteOffset: dataOffset - 8,
+            const block = { streamId, time: timeOf(i), timeslot: timestamp, size: dataSize, blockNumber: i + 1, ...(issue ? {} : { blockCount: records.length }), byteOffset: dataOffset - 8,
                 ...(paged ? { recordOffset, recordCount } : {}) };
             if (image) {
                 const preview = params.includeImage === false ? null : imageAt(time, params.previewSize);
@@ -745,6 +795,7 @@ function createReader(filePath: string, streamName: string | undefined, records:
         async exportCapture(params: { streamIds?: unknown; measurementsOnly?: unknown } = {}, { signal: abort }: Context) {
             verify();
             abort.throwIfAborted();
+            if (issue) { fail(issue.message, 'readFailed'); }
             if (params.measurementsOnly !== undefined && params.measurementsOnly !== false) { fail('Measurement-only exports are not supported.', 'unsupportedFormat'); }
             // Signal assignment controls graph/query targets; retained streams expose all record fields.
             // GUI signal selection and viewport bounds never narrow a full-recording capture.
@@ -956,14 +1007,13 @@ function createReader(filePath: string, streamName: string | undefined, records:
     };
 }
 
-async function openLiveSource(filePath: string, streamName: string | undefined, context: SourceContext, readLayout?: () => ReturnType<typeof loadLayout>, metadir?: string) {
+async function openLiveSource(filePath: string, streamName: string | undefined, context: SourceContext, readLayout?: () => ReturnType<typeof loadLayout>, metadir?: string, preview = false) {
     const lifetime = new AbortController();
     const signal = AbortSignal.any([lifetime.signal, context.signal]);
     const guidance = 'Check the recording and metadata paths, permissions, and producer layout.';
     function diagnostic(cause: unknown): StreamDiagnostic {
-        const file = cause instanceof Error && 'diagnosticFile' in cause && typeof cause.diagnosticFile === 'string' ? cause.diagnosticFile : filePath;
-        return { severity: 'error', file, guidance,
-            message: `${filePath}: ${cause instanceof Error ? cause.message : String(cause)}. ${guidance}` };
+        const issue = fileDiagnostic(filePath, cause);
+        return { ...issue, message: `${filePath}: ${issue.message}. ${guidance}` };
     }
     let layout: ReturnType<typeof loadLayout> | undefined;
     let error: StreamDiagnostic | undefined;
@@ -986,7 +1036,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
         const prompts = await loadSpeech(filePath, metadir, prefix, selectedLayout, signal, contents);
         signal.throwIfAborted();
         const reader = createReader(filePath, streamName, prefix, selectedLayout, contents, undefined, prompts);
-        const issue: StreamDiagnostic | undefined = invalid && { severity: 'error', file: filePath, guidance,
+        const issue: StreamDiagnostic | undefined = invalid && { severity: 'error', file: filePath, guidance: invalid.guidance,
             byteOffset: invalid.byteOffset, timeslot: invalid.timeslot,
             message: `${invalid.message}. ${guidance} ` +
                 `Validated ${prefix.length} complete blocks before the failure; recording coverage is incomplete.` };
@@ -1002,6 +1052,11 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
     let polling: Promise<void> | undefined;
     let finalizing: Promise<void> | undefined;
     let finalized = false;
+    let finalizedTail: StreamDiagnostic | undefined;
+
+    function canReadPrefix() {
+        return preview && error && (error === prepared.issue || error === finalizedTail) && prepared.reader.blockClock().records.length > 0;
+    }
 
     function schedule() {
         if (signal.aborted || finalizing || finalized) { return; }
@@ -1039,7 +1094,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
         error = nextError;
         const dataChanged = errorChanged || (changed && (!error || resetPlayback));
         if (dataChanged) {
-            const range = error ? null : prepared.reader.catalogue().range;
+            const range = error && !canReadPrefix() ? null : prepared.reader.catalogue().range;
             await context.notify('data', { ...(range ? { range } : {}), resetPlayback: resetPlayback || errorChanged,
                 ...(changed && !resetPlayback && !errorChanged && !error ? { appendOnly: true, streamId } : {}) });
         }
@@ -1047,7 +1102,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
     }
 
     function current() {
-        if (error !== undefined) { fail(error.message, 'readFailed'); }
+        if (error !== undefined && !canReadPrefix()) { fail(error.message, 'readFailed'); }
         return prepared.reader;
     }
 
@@ -1067,11 +1122,11 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
                 ...catalogue,
                 ...(awaitingLayout ? { capabilities: [], signals: [], rangeScopes: [],
                     tree: catalogue.tree.map(group => ({ ...group, children: [] })) } : {}),
-                ...(error ? { range: null } : {}),
+                ...(error && !canReadPrefix() ? { range: null } : {}),
                 ...(diagnostics ? { diagnostics: [diagnostics] } : {}),
                 streams: catalogue.streams.map(stream => ({
                     ...stream,
-                    ...(error ? { status: 'error', error: error.message, start: undefined, end: undefined } : {}),
+                    ...(error && !canReadPrefix() ? { status: 'error', error: error.message, start: undefined, end: undefined } : {}),
                     ...(error || index?.pending ? { blockCount: undefined } : {}),
                     ...(awaitingLayout ? { fields: [] } : {}),
                     ...(diagnostics ? { diagnostics: [diagnostics] } : {}),
@@ -1097,7 +1152,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
         cursor: (...args: Parameters<typeof prepared.reader.cursor>) => current().cursor(...args),
         inspect(...args: Parameters<typeof prepared.reader.inspect>) {
             const result = current().inspect(...args);
-            if (result === null || index?.pending === undefined) { return result; }
+            if (result === null || (!error && index?.pending === undefined)) { return result; }
             const { blockCount: _blockCount, ...partial } = result;
             return partial;
         },
@@ -1108,6 +1163,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
             return result;
         },
         exportCapture: async (...args: Parameters<typeof prepared.reader.exportCapture>) => {
+            if (error) { fail(error.message, 'readFailed'); }
             if (index?.pending) { fail('SDS capture has an incomplete trailing block; retry after the writer completes it.', 'readFailed'); }
             const reader = current();
             const result = await reader.exportCapture(...args);
@@ -1131,7 +1187,7 @@ async function openLiveSource(filePath: string, streamName: string | undefined, 
                 await refresh();
                 finalized = true;
                 if (!error && index?.pending) {
-                    error = { severity: 'error', file: filePath, byteOffset: index.next.offset,
+                    error = finalizedTail = { severity: 'error', file: filePath, byteOffset: index.next.offset,
                         ...(index.pendingTimeslot !== undefined ? { timeslot: index.pendingTimeslot } : {}),
                         guidance: 'Check the transfer or recapture the recording.',
                         message: `${filePath}: finalized SDS recording has an incomplete trailing block. ${index.pending} Check the transfer or recapture the recording.` };
