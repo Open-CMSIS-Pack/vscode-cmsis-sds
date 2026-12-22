@@ -106,10 +106,16 @@ extract the resulting npm tarball into the ignored directory
 The directory must contain `dist/viewer.js`, the styles, font and license notices.
 
 Run `npm run compile` and `npm run test:e2e` in the extension checkout.
-The directory override also works with the F5 compile task. Remove the local
-override to return to the pinned package. Production builds always use the
-pinned release. Before merging a dependent change, publish a compatible UI
-release and update the provenance and lockfile.
+Remove the override to return to the pinned package. Production builds,
+including the current F5 `npm: build` task, always use the pinned release.
+
+For [SDS PR #309](https://github.com/Open-CMSIS-Pack/vscode-cmsis-sds/pull/309),
+only the browser tests use the [pinned Timeline UI PR #16 commit](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/commit/ffb3e626017f17987a4a32f100b5cfc7f92ac1bd).
+To reproduce CI, check out that commit in the Timeline UI repository, run
+`npm ci --omit=dev --ignore-scripts` and `npm run build`, then point
+`CMSIS_TIMELINE_UI_DIR` at its `packages/viewer-ui` directory as above.
+Before merging, publish a compatible UI release, update the provenance
+and lockfile, and remove the PR-specific workflow steps.
 
 ### Recording layout screenshots
 
