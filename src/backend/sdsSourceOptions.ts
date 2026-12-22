@@ -24,6 +24,7 @@ import { SDS_METADATA_EXTENSION } from '../sds/types';
 import type { SdsSourceOptions } from './sdsSource';
 
 export interface SdsFileBackendOptions extends SdsMetadataDirectories {
+    preview?: true;
     metadataPath?: string;
     streamName?: string;
     streamNames?: ReadonlySet<string>;
@@ -35,22 +36,23 @@ export interface SdsRecordingGroup { files: string[]; identity: string; title: s
 const canonical = (value: string) => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
 const filenameKey = (value: string) => process.platform === 'win32' ? value.toLowerCase() : value;
 
-/** Stable acquisition key for view reuse; does not touch the filesystem. */
-export function sdsRecordingGroupKey(filePath: string): string | undefined {
-    const recording = parseSdsRecordingName(path.basename(filePath));
-    return recording && path.isAbsolute(filePath) ? JSON.stringify(['sds-group', canonical(path.dirname(filePath)), filenameKey(recording.label)]) : undefined;
+function recordingGroupKey(directory: string, label: string): string {
+    return JSON.stringify(['sds-group', canonical(directory), filenameKey(label)]);
 }
 
-/** Acquisition membership is the recording label, independent of stream prefix and playback suffix. */
-export function discoverSdsRecordingGroup(filePath: string): SdsRecordingGroup {
+/** Only an explicitly configured stream can open a set of configured siblings. */
+export function discoverSdsRecordingGroup(filePath: string, streamNames?: ReadonlySet<string>): SdsRecordingGroup {
     if (!path.isAbsolute(filePath)) { throw new Error('Expected an absolute SDS filePath.'); }
     const directory = path.dirname(filePath), recording = parseSdsRecordingName(path.basename(filePath));
-    if (!recording) { return { files: [filePath], identity: canonical(filePath), title: path.basename(filePath) }; }
+    if (!recording || !streamNames?.has(recording.streamName)) {
+        return { files: [filePath], identity: canonical(filePath), title: path.basename(filePath) };
+    }
     const files = new Map([[canonical(filePath), filePath]]);
     try {
         for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
             const candidate = parseSdsRecordingName(entry.name);
-            if (!candidate || filenameKey(candidate.label) !== filenameKey(recording.label) || !entry.isFile()) { continue; }
+            if (!candidate || !streamNames.has(candidate.streamName) ||
+                filenameKey(candidate.label) !== filenameKey(recording.label) || !entry.isFile()) { continue; }
             const member = path.join(directory, entry.name);
             files.set(canonical(member), member);
         }
@@ -59,7 +61,7 @@ export function discoverSdsRecordingGroup(filePath: string): SdsRecordingGroup {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { throw error; }
     }
     return { files: [...files.values()].sort((a, b) => canonical(a) < canonical(b) ? -1 : canonical(a) > canonical(b) ? 1 : 0),
-        identity: sdsRecordingGroupKey(filePath)!, title: 'Recording ' + filenameKey(recording.label) };
+        identity: recordingGroupKey(directory, recording.label), title: 'Recording ' + filenameKey(recording.label) };
 }
 
 export function resolveSdsFileSourceOptions(filePath: string, options?: SdsFileBackendOptions): SdsFileSourceOptions {
@@ -68,13 +70,13 @@ export function resolveSdsFileSourceOptions(filePath: string, options?: SdsFileB
     }
     const metadataPath = options?.metadataPath ?? sdsMetadataCandidates(filePath, SDS_METADATA_EXTENSION, options)
         .find(candidate => fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined);
-    const source = { filePath, ...(options?.metadir === undefined ? {} : { metadir: options.metadir }), ...(options?.streamName === undefined ? {} : { streamName: options.streamName }) };
+    const source = { filePath, ...(options?.preview && { preview: options.preview }), ...(options?.metadir === undefined ? {} : { metadir: options.metadir }), ...(options?.streamName === undefined ? {} : { streamName: options.streamName }) };
     return metadataPath === undefined ? { ...source, format: options?.live ? 'live-data-size' : 'standalone-data-size' } :
         { ...source, format: options?.live ? 'live-metadata' : 'static-metadata', metadataPath };
 }
 
 export function resolveSdsRecordingSourceOptions(filePath: string, options?: SdsFileBackendOptions,
-    group: SdsRecordingGroup = discoverSdsRecordingGroup(filePath)): SdsSourceOptions {
+    group: SdsRecordingGroup = discoverSdsRecordingGroup(filePath, options?.streamNames)): SdsSourceOptions {
     const sources = group.files.map(member => {
         if (canonical(member) === canonical(filePath)) { return resolveSdsFileSourceOptions(member, options); }
         const prefix = path.basename(member).match(SDS_FILE_MATCHER)?.[1];
@@ -85,15 +87,15 @@ export function resolveSdsRecordingSourceOptions(filePath: string, options?: Sds
     return sources.length === 1 ? sources[0] : { format: 'recording-set', identity: group.identity, title: group.title, sources };
 }
 
-/** An active project may provide metadata locations, but never supplies membership or captures outside files. */
+/** Apply project membership and metadata settings only inside the recording directory. */
 export function sdsProjectSourceOptions(filePath: string, config?: SdsMetadataDirectories & { streamNames: ReadonlySet<string> },
     configPath?: string, live?: true): SdsFileBackendOptions | undefined {
     const scope = config?.workdir || (configPath && path.dirname(configPath));
     const relative = scope && path.relative(scope, filePath);
     const applies = scope !== undefined && relative !== undefined && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
     if (!config || !applies) { return live ? { live } : undefined; }
-    const association = { workdir: config.workdir, streamNames: config.streamNames };
+    const association = { workdir: scope, streamNames: config.streamNames };
     const streamName = configuredSdsStreamName(filePath, association);
     return { workdir: config.workdir, metadir: config.metadir, ...(streamName === undefined ? {} : { streamName }),
-        streamNames: new Set(config.workdir ? config.streamNames : []), ...(live && { live }) };
+        streamNames: new Set(config.streamNames), ...(live && { live }) };
 }

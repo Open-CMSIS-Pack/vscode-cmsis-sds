@@ -20,7 +20,7 @@ export function localViewerEndpoint(value: string): URL {
     const endpoint = new URL(value);
     if (endpoint.protocol !== 'ws:' || endpoint.hostname !== '127.0.0.1' || !endpoint.port ||
         endpoint.pathname !== '/viewer' || endpoint.href !== `ws://127.0.0.1:${endpoint.port}/viewer`) {
-        throw new Error('Expected an IPv4 loopback System Analyzer viewer endpoint.');
+        throw new Error('The SDS Data View endpoint must use an IPv4 loopback address.');
     }
     return endpoint;
 }
@@ -32,7 +32,7 @@ export function forwardedViewerEndpoint(value: string): URL {
     if ((endpoint.protocol !== 'wss:' && !(endpoint.protocol === 'ws:' && loopback)) ||
         endpoint.username || endpoint.password || endpoint.hash || !endpoint.hostname ||
         /[;\s*]/.test(endpoint.href)) {
-        throw new Error('Unsupported System Analyzer forwarded endpoint.');
+        throw new Error('Unsupported forwarded endpoint for the SDS Data View.');
     }
     return endpoint;
 }

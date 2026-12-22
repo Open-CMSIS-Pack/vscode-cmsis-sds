@@ -66,19 +66,19 @@ export function verifyAnalyzerPackage(root: string, includedFiles: string[]): vo
         lock.packages?.['']?.dependencies?.[provenance.package] !== expected ||
         lock.packages?.[`node_modules/${provenance.package}`]?.version !== provenance.version ||
         lock.packages?.[`node_modules/${provenance.package}`]?.resolved !== expected) {
-        throw new Error('System Analyzer provenance, manifest and lockfile must identify the same artifact.');
+        throw new Error('Timeline package provenance, manifest and lockfile must identify the same artifact.');
     }
     const archive = readFileSync(path.join(root, provenance.archive));
     if (createHash('sha256').update(archive).digest('hex') !== provenance.sha256) {
-        throw new Error('System Analyzer archive SHA-256 does not match the reviewed provenance.');
+        throw new Error('Timeline archive SHA-256 does not match the reviewed provenance.');
     }
     if (lock.packages[`node_modules/${provenance.package}`].integrity !==
         `sha512-${createHash('sha512').update(archive).digest('base64')}`) {
-        throw new Error('System Analyzer archive integrity does not match the lockfile.');
+        throw new Error('Timeline archive integrity does not match the lockfile.');
     }
     const installed = readJson('node_modules/cmsis-timeline-ui/package.json');
     if (installed.name !== provenance.package || installed.version !== provenance.version) {
-        throw new Error('Installed System Analyzer does not match the reviewed artifact. Run npm run setup and rebuild.');
+        throw new Error('Installed Timeline package does not match the reviewed artifact. Run npm run setup and rebuild.');
     }
     // The archive is hash-pinned above. Compare every regular entry in this known
     // POSIX tar in memory, including modules consumed by the backend and examples.
@@ -90,7 +90,7 @@ export function verifyAnalyzerPackage(root: string, includedFiles: string[]): vo
             const file = name.slice('package/'.length);
             const expected = original.subarray(offset + 512, offset + 512 + size);
             if (!readFileSync(path.join(root, 'node_modules/cmsis-timeline-ui', file)).equals(expected)) {
-                throw new Error(`Installed System Analyzer file differs from the original archive: ${file}. Run npm run setup.`);
+                throw new Error(`Installed Timeline file differs from the original archive: ${file}. Run npm run setup.`);
             }
         }
         offset += 512 + Math.ceil(size / 512) * 512;
@@ -107,7 +107,7 @@ export function verifyAnalyzerPackage(root: string, includedFiles: string[]): vo
     for (const name of analyzerRuntimeFiles) {
         const stat = statSync(path.join(root, name), { throwIfNoEntry: false });
         if (!stat?.isFile() || stat.size === 0 || !files.has(name)) {
-            throw new Error(`Required System Analyzer runtime artifact is missing, empty or excluded: ${name}`);
+            throw new Error(`Required SDS Data View runtime artifact is missing, empty or excluded: ${name}`);
         }
     }
     // tsc and esbuild historically share this path. Reject a compile-only entry
@@ -119,7 +119,7 @@ export function verifyAnalyzerPackage(root: string, includedFiles: string[]): vo
         const destination = path.join(root, 'out/system-analyzer', name === 'LICENSE' || name === 'THIRD_PARTY_NOTICES.txt' ? name : `assets/${name}`);
         const source = path.join(root, 'node_modules/cmsis-timeline-ui/dist', name);
         if (!readFileSync(destination).equals(readFileSync(source))) {
-            throw new Error(`Packaged System Analyzer asset is stale: ${name}. Rebuild before packaging.`);
+            throw new Error(`Packaged Timeline asset is stale: ${name}. Rebuild before packaging.`);
         }
     }
 }

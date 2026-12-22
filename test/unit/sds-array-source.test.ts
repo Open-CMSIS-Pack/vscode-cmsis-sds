@@ -56,6 +56,7 @@ describe('fixed SDS array fields', () => {
 
     it('applies class labels independently to each array element', async () => {
         const source = await fixture(Buffer.from([2, 7]), 'sds:\n  sample-frequency: 1000\n  content:\n    - {value: classes, type: uint8_t, dim-x: 2, class: labels}\n  classes:\n    - class: labels\n      values: {2: car}\n');
+        expect(source.catalogue().streams[0].diagnostics ?? []).toEqual([]);
         expect(source.inspect({ streamId: 'sds', time: 1 })).toMatchObject({ records: [{ classes: ['2 (car)', '7 (?)'] }] });
     });
 

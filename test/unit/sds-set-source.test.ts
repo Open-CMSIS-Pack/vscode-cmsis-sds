@@ -51,6 +51,41 @@ async function fixture(live = false, notify = async (_event: string, _payload?: 
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) { await dispose(); } vi.useRealTimers(); });
 
 describe('SDS recording-set source', () => {
+    it.each(['header', 'payload', 'layout'] as const)('D9 retains only the verified prefix after a bad %s', async kind => {
+        const { sources, options, dir } = await fixture();
+        const file = sources[0].filePath;
+        const prefix = block(10, Buffer.from([3, 0]));
+        const damaged = block(14, Buffer.from([9, 0]));
+        const tail = kind === 'layout' ? Buffer.concat([block(14, Buffer.from([9])), block(18, Buffer.from([12, 0]))]) :
+            damaged.subarray(0, kind === 'header' ? 3 : 9);
+        const original = Buffer.concat([prefix, tail]);
+        fs.writeFileSync(file, original);
+        fs.writeFileSync(path.join(dir, 'a.sds.yml'), 'sds:\n  sample-frequency: 1000\n  content:\n    - {value: reading, type: uint16_t}\n');
+        const source = await openSource({ ...options, sources: sources.map(s => ({ ...s, preview: true })) }, context());
+        cleanup.push(() => source.dispose());
+        const [a, b] = source.catalogue().streams;
+        expect(a).toMatchObject({ diagnostics: [{ severity: 'error', file, byteOffset: 10,
+            ...(kind !== 'header' && { timeslot: 14 }), message: expect.stringMatching(/header|payload/),
+            guidance: expect.stringMatching(kind === 'layout' ? /producer/ : /recapture/) }] });
+        expect(source.inspect({ streamId: a.id, time: 0.01 })).toMatchObject({ records: [{ reading: 3 }] });
+        expect(source.navigate({ streamIds: [a.id], time: 0.01, mode: 'next' })).toBeNull();
+        expect(source.inspect({ streamId: b.id, time: 1 })).toMatchObject({ records: [{ reading: 2 }, { reading: 6 }] });
+        await expect(source.exportCapture({}, context())).rejects.toMatchObject({ code: 'readFailed' });
+        expect(fs.readFileSync(file)).toEqual(original);
+    });
+
+    it('D9 keeps a standalone preview visible and attributes malformed metadata to the YAML file', async () => {
+        const { sources, dir } = await fixture();
+        const file = path.join(dir, 'a.sds.yml');
+        fs.writeFileSync(file, 'sds: [');
+        const source = await openFileSource({ ...sources[0], preview: true }, context());
+        cleanup.push(() => source.dispose());
+        expect(source.catalogue().streams[0]).toMatchObject({ status: 'error', diagnostics: [
+            { severity: 'error', file, message: expect.stringContaining('a.sds.yml'), guidance: expect.stringContaining('schema') },
+        ] });
+        await expect(source.exportCapture({}, context())).rejects.toMatchObject({ code: 'readFailed' });
+    });
+
     it('isolates same-named signals and scopes, routes exact inspection/graphs, and selects union bounds/navigation', async () => {
         const { source } = await fixture();
         const catalogue = source.catalogue();

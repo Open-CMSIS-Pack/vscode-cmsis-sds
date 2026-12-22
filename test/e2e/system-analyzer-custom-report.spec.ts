@@ -45,7 +45,9 @@ test('portable custom views retain enabled state and hidden definitions without 
     await expect.poll(async () => (await samples('enabled-probe')).length).toBeGreaterThan(0);
     expect((await samples('enabled-probe')).every(value => Number.isInteger(value) && value >= 0 && value < 256)).toBe(true);
     expect(await samples('hidden-probe')).toEqual([]);
-    await page.getByText('Samples', { exact: true }).first().click({ button: 'right' });
+    const heading = page.locator('.sv-panel-name strong');
+    await expect(heading).toHaveText('signal');
+    await heading.click({ button: 'right' });
     await expect(page.getByRole('menuitemcheckbox', { name: 'Show enabled-probe', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('menuitemcheckbox', { name: 'Show hidden-probe', exact: true })).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('menuitemcheckbox', { name: 'Show hidden-probe', exact: true }).click();

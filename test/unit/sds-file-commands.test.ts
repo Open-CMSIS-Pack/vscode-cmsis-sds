@@ -276,7 +276,7 @@ describe('registerSdsFileCommands', () => {
 
         await command(path.join(tmpDir, 'bad.0.sds'));
 
-        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Failed to open viewer: viewer exploded');
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Could not open SDS Data View: viewer exploded');
     });
 
     it('creates metadata next to an SDS file and opens it', async () => {
@@ -558,7 +558,7 @@ describe('registerSdsFileCommands', () => {
 
         await command(path.join(tmpDir, 'bad-media.0.sds'));
 
-        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Failed to open System Analyzer: media exploded');
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Could not open SDS Data View: media exploded');
     });
 
     it('shows an information message when quick open has no SDS files', async () => {

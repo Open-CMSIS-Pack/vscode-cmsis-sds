@@ -26,6 +26,7 @@ type Member = { options: SdsFileSourceOptions; streamId: string; scopeId: number
 
 const canonical = (value: string) => process.platform === 'win32' ? path.normalize(value).toLowerCase() : path.normalize(value);
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+export const recordingStreamId = (file: string) => hash(canonical(file)) + ':sds';
 function fail(message: string, code: 'invalidRequest' | 'unknownTarget' | 'unsupportedFormat' | 'readFailed'): never {
     throw Object.assign(new Error(message), { code });
 }
@@ -55,7 +56,7 @@ export async function openSdsSetSource(options: SdsSetSourceOptions, context: So
         const key = canonical(source.filePath);
         if (names.has(key)) { fail('A recording set cannot contain duplicate file paths.', 'invalidRequest'); }
         names.add(key);
-        return { options: source, streamId: hash(key) + ':sds', scopeId: 0 };
+        return { options: source, streamId: recordingStreamId(source.filePath), scopeId: 0 };
     });
     for (const member of [...members].sort((a, b) => a.streamId.localeCompare(b.streamId))) {
         let scopeId = createHash('sha256').update(member.streamId).digest().readUInt32LE(0) || 1;
@@ -91,6 +92,26 @@ export async function openSdsSetSource(options: SdsSetSourceOptions, context: So
             start: undefined, end: undefined, blockCount: undefined, diagnostics: [{ severity: 'error', file: member.options.filePath,
                 message: member.error!.message, guidance: 'Check this recording and its selected metadata, then reopen the recording set.' }] })) } as Catalogue;
     }
+    const correlations = new WeakMap<object, WeakMap<object, boolean>>();
+    function asynchronous(left: Member, right: Member) {
+        if (left.error || right.error || !left.source || !right.source) { return false; }
+        const a = left.source.blockClock(), b = right.source.blockClock();
+        if (a.tickFrequency !== b.tickFrequency || !a.records.length || !b.records.length ||
+            a.records[0].timestamp > b.records[b.records.length - 1].timestamp ||
+            b.records[0].timestamp > a.records[a.records.length - 1].timestamp) { return false; }
+        const cache = correlations.get(a.records) ?? new WeakMap<object, boolean>();
+        correlations.set(a.records, cache);
+        if (!cache.has(b.records)) {
+            let i = 0, j = 0, matched = false;
+            while (i < a.records.length && j < b.records.length) {
+                const delta = a.records[i].timestamp - b.records[j].timestamp;
+                if (delta === 0) { matched = true; break; }
+                if (delta < 0) { i++; } else { j++; }
+            }
+            cache.set(b.records, !matched);
+        }
+        return cache.get(b.records);
+    }
     function catalogueFor(selected: Member[]) {
         verify();
         const all = members.map(member => ({ member, catalogue: localCatalogue(member) }));
@@ -105,14 +126,14 @@ export async function openSdsSetSource(options: SdsSetSourceOptions, context: So
         const memberSignals = new Map(catalogues.map(({ member, catalogue }) => [member, catalogue.signals.map(field => ({ ...field,
             id: signalId(member, field.id), streamId: member.streamId, rangeScopeIds: [member.scopeId] }))]));
         const signals = [...memberSignals.values()].flat();
-        const streams = catalogues.flatMap(({ member, catalogue }) => catalogue.streams.map(stream => ({ ...stream,
+        const streams = catalogues.flatMap(({ member, catalogue }, index) => catalogue.streams.map(stream => ({ ...stream,
+            asynchronousWith: catalogues.slice(0, index).filter(other =>
+                catalogue.range && other.catalogue.range && asynchronous(member, other.member)).map(other => other.member.streamId),
             id: member.streamId, label: labels.get(member)!,
             ...(stream.vector3D ? { vector3D: { ...stream.vector3D, inputs: stream.vector3D.inputs.map(id => signalId(member, id)) } } : {}), fields: stream.fields.map(field => ({ ...field,
                 ...(field.signalId ? { signalId: signalId(member, field.signalId) } : {}) })) })));
         const rangeScopes = catalogues.flatMap(({ member, catalogue }) => catalogue.rangeScopes.map(scope => ({ ...scope,
-            id: member.scopeId, streamId: member.streamId,
-            ...(scope.infoLane ? { infoLane: { ...scope.infoLane,
-                ...(scope.infoLane.signalIds ? { signalIds: scope.infoLane.signalIds.map(id => signalId(member, id)) } : {}) } } : {}) })));
+            id: member.scopeId, streamId: member.streamId })));
         return { sourceId, title, unit: 's', origin: 0, range: union(catalogues.map(entry => entry.catalogue.range)),
             capabilities: [...new Set(catalogues.flatMap(entry => entry.catalogue.capabilities))], streams, signals, rangeScopes,
             diagnostics: streams.flatMap(stream => 'diagnostics' in stream ? stream.diagnostics ?? [] : []),

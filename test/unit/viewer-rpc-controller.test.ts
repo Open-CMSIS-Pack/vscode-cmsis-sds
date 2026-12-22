@@ -1,5 +1,7 @@
 // generated with AI
 import { createRequire } from 'node:module';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +12,32 @@ const require = createRequire(import.meta.url);
 const { BackendController } = require('../../src/backend/viewer-rpc/index.js');
 
 describe('viewer controller startup', () => {
+    it('starts under an inspected host without inheriting its debugger flags', async () => {
+        const directory = mkdtempSync(path.join(tmpdir(), 'sds-inspected-'));
+        const adapter = path.join(directory, 'adapter.cjs');
+        const host = path.join(directory, 'host.cjs');
+        try {
+            writeFileSync(adapter, `
+                exports.openSource = () => {
+                    if (process.execArgv.some(arg => arg.startsWith('--inspect'))) throw Error('Worker inherited inspector');
+                    return { catalogue: () => ({ sourceId: 'inspected', signals: [] }) };
+                };
+            `);
+            writeFileSync(host, `
+                const { BackendController } = require(process.argv[2]);
+                const controller = new BackendController({ adapterPath: process.argv[3] });
+                controller.start().then(binding => console.log(binding.sourceId)).finally(() => controller.dispose());
+            `);
+            // Use a non-pausing inspector to check inheritance without requiring a debugger client in CI.
+            const { stdout } = await promisify(execFile)(process.execPath, [
+                '--inspect=127.0.0.1:0', host, require.resolve('../../src/backend/viewer-rpc/index.js'), adapter,
+            ], { windowsHide: true, timeout: 8000 });
+            expect(stdout.trim()).toBe('inspected');
+        } finally {
+            rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
     it('terminates stalled startup, rejects shared callers, and permits a fresh retry', async () => {
         const directory = mkdtempSync(path.join(tmpdir(), 'sds-startup-'));
         const adapterPath = path.join(directory, 'adapter.cjs');

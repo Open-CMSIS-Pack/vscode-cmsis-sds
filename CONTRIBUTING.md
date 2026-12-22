@@ -73,7 +73,7 @@ artifacts.
 Supported targets are `win32-x64`, `linux-x64`, `linux-arm64`, and `darwin-arm64`.
 Windows ARM64 and Intel macOS downloads are not available; no cross-architecture fallback is used.
 
-[The downloader](scripts/download-tools.ts) selects `sds-toolbox-<platform>-v<version>.zip` on Windows
+[The downloader](scripts/download-tools.ts) selects `sds-toolbox-<platform>-<version>.zip` on Windows
 and `.tar.gz` on Linux/macOS. Nightly artifacts come from `build_sds-toolbox.yml` and are uploaded
 with `archive: false`, so the downloader preserves the original archive filename and format.
 It extracts to a temporary directory and copies the contents of `sds-toolbox-<platform>/bin` directly
@@ -95,6 +95,35 @@ npx vitest run test/unit/sds-toolbox.test.ts
 The archive tests run without GitHub access. Before publishing, also download each target's real assets,
 check the VSIX contains the executables directly under `extension/tools`, and smoke-test the binaries on
 matching operating systems. POSIX executable-mode assertions in the tests run only on Linux/macOS.
+
+### Local Timeline UI integration
+
+Build the matching Timeline UI branch with `npm ci`, `npm test` and
+`npm run package` in its own checkout. For a development build, set
+`CMSIS_TIMELINE_UI_DIR` to the built `packages/viewer-ui` directory or
+extract the resulting npm tarball into the ignored directory
+`.work/timeline-ui-local` with its leading `package/` directory stripped.
+The directory must contain `dist/viewer.js`, the styles, font and license notices.
+
+Run `npm run compile` and `npm run test:e2e` in the extension checkout.
+Remove the override to return to the pinned package. Production builds,
+including the current F5 `npm: build` task, always use the pinned release.
+
+For [SDS PR #309](https://github.com/Open-CMSIS-Pack/vscode-cmsis-sds/pull/309),
+only the browser tests use the [pinned Timeline UI PR #16 commit](https://github.com/Open-CMSIS-Pack/cmsis-timeline-ui/commit/ffb3e626017f17987a4a32f100b5cfc7f92ac1bd).
+To reproduce CI, check out that commit in the Timeline UI repository, run
+`npm ci --omit=dev --ignore-scripts` and `npm run build`, then point
+`CMSIS_TIMELINE_UI_DIR` at its `packages/viewer-ui` directory as above.
+Before merging, publish a compatible UI release, update the provenance
+and lockfile, and remove the PR-specific workflow steps.
+
+### Recording layout screenshots
+
+Run `npm run test:e2e -- system-analyzer-blocks system-analyzer-multistream system-analyzer-speech`
+with the coordinated viewer package. The tests attach light and dark screenshots for review.
+Set `SDS_VISUAL_BASELINES` to a directory of independently approved PNGs named like the attachments.
+With this directory set, a missing reference or changed pixel fails the test. Review the
+reference, actual and difference images before approving a baseline change.
 
 ### System Analyzer build and smoke test
 

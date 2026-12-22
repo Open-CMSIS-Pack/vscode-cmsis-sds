@@ -155,7 +155,7 @@ and type **SDS** to find commands that apply without a selected Tree View item.
 | Close Configuration | Close the active [`*.sdsio.yml` control file](https://arm-software.github.io/SDS-Framework/main/utilities.html#sdsio-control-file-sdsioyml). |
 | Refresh | Refresh the SDS Data view. |
 | Open SDS in System Analyzer | Open numeric, audio, image, or video data in the shared System Analyzer; prompt for a file when none is selected. |
-| Open System Analyzer | Select an SDS file for System Analyzer. View all matching channels on a shared timeline. The Export menu offers interactive HTML, CSV and TSV files. |
+| Open System Analyzer | Select an SDS file for System Analyzer. View the selected stream or its configured recording set. The Export menu offers interactive HTML, CSV and TSV files. |
 | Check Data File | Run the extension's bundled SDS Check on the selected SDS file. Results appear in a task terminal. |
 | Export SDS to CSV | Decode the selected SDS file using its metadata and save the data as CSV. |
 | Create / Edit Metadata (YAML) | Create a metadata template when needed and open the stream's metadata file in the editor. |
@@ -175,7 +175,13 @@ use the recording directory. CSV export requires an existing metadata file.
 
 Click any `.sds` recording in the SDS Data view to open System Analyzer. Numeric, audio, image and video recordings use the same shared UI. The POC replaces the deprecated data/media viewers; existing **Open SDS Data viewer** and **Open Media Viewer** command IDs forward to System Analyzer.
 
-The associated metadata defines decoding, units and sample timing. With no metadata, the viewer displays each block's payload size. Invalid configured metadata produces an explicit diagnostic. Inspect blocks and repeated records, navigate or zoom the timeline, and view waveforms or filmstrips in the panel. Viewing and playback do not modify recordings or configuration files. Opening any channel loads the other streams from the same recording into one timeline. For example, opening either `accel.0.sds` or `audio.0.p.sds` shows both channel groups. Channels must share a directory and the complete recording label, which may be numeric or named. Selecting another channel in the same set focuses the open panel. Each group has its own metadata and can be shown or hidden independently.
+The associated metadata defines decoding, units and sample timing. With no metadata, the viewer displays each block's payload size. Invalid configured metadata produces an explicit diagnostic. Inspect blocks and repeated records, navigate or zoom the timeline, and view waveforms or filmstrips in the panel. Viewing and playback do not modify recordings or configuration files.
+
+The active SDSIO configuration determines which streams open together. For example, if
+`sdsio.streams` lists both `accel` and `audio`, opening `accel.0.sds` also opens `audio.0.p.sds`
+from the same directory. The complete recording label must match. Selecting another member
+of the set focuses the existing panel. Each stream has its own metadata and visibility.
+Unlisted streams and recordings without an applicable configuration open individually.
 
 Speech fixture recordings can show timed words in each audio group's **Info** lane. Set the project's `metadir`,
 place `sessions.tsv` beside the `.sds` file, and keep the original clips under

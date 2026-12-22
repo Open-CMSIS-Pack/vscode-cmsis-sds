@@ -436,8 +436,9 @@ class RecordingSnapshot {
       const blocks = this.streams.get(streamId)?.blocks || [];
       const index = boundary(blocks, time, true) - 1;
       const block = blocks[index];
-      if (!block?.size || (this.catalogue.streams.find(s => s.id === streamId)?.audio && time >= block.end)) return null;
-      const rows = this.blockSamples.get(signalId)?.get(index) || [];
+      const audio = this.catalogue.streams.find(s => s.id === streamId)?.audio;
+      if (!block || (audio && (!block.size || time >= block.end))) return null;
+      const rows = audio ? this.blockSamples.get(signalId)?.get(index) || [] : this.fields.get(signalId)?.samples || [];
       const sample = rows[boundary(rows, time, true) - 1];
       return sample ? { signalId, ...sample, display: sample.display ?? sample.value, unit: this.fields.get(signalId)?.unit } : null;
     }
@@ -524,7 +525,8 @@ class RecordingSnapshot {
       return comparisonInspection(streamId, readings);
     }
     const blocks = stream?.blocks || [];
-    const block = blocks[boundary(blocks, time, true) - 1];
+    const blockNumber = boundary(blocks, time, true);
+    const block = blocks[blockNumber - 1];
     if (!block) return null;
     const { time: blockTime, end, size, timeslot, header, records, byteOffset } = block;
     const recordCount = records?.length || 0;
@@ -547,7 +549,7 @@ class RecordingSnapshot {
       records: page,
       ...(paged ? { recordOffset, recordCount } : {}),
       ...(byteOffset === undefined ? {} : { byteOffset }),
-      blockCount: blocks.length,
+      blockNumber, blockCount: blocks.length,
     };
     if (!includeImage) return result;
     const image = size === 0 ? null : this.imageAt(streamId, time);

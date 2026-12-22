@@ -106,7 +106,7 @@ export function toolboxReleaseAsset(target: VsceTarget, owner: string, repo: str
     const { directory, extension } = toolboxPlatform(target);
     const version = reference.replace(/^v/, '');
     const asset = new GitHubReleaseAsset(owner, repo, new RegExp(`^v?(${escapeRegex(version)})$`),
-        `${directory}-v${version}.${extension}`, { token });
+        `${directory}-${version}.${extension}`, { token });
     return new ToolboxBinariesAsset(asset, directory);
 }
 

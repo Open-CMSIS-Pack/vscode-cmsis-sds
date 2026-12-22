@@ -65,13 +65,9 @@ function catalogueForSelection(raw, signalIds, groupIds) {
   if (groupIds) collect(catalogue.tree || []);
   const initial = catalogue.signals.filter(signal => allowed.has(signal.id));
   const assignedStreams = new Set([...initial.map(signal => signal.streamId), ...selectedGroups]);
-  const assignedScopes = new Set(initial.flatMap(signal => signal.rangeScopeIds || []));
-  for (const scope of catalogue.rangeScopes || []) {
-    if (!assignedScopes.has(scope.id) && !assignedStreams.has(scope.streamId)) continue;
-    for (const id of scope.infoLane?.signalIds || []) {
-      const annotation = catalogue.signals.find(signal => signal.id === id);
-      if (annotation?.infoOnly && annotation.streamId === scope.streamId) allowed.add(id);
-    }
+  // Keep timed annotations with their owner, independently of row presentation.
+  for (const signal of catalogue.signals) {
+    if (signal.infoOnly && assignedStreams.has(signal.streamId)) allowed.add(signal.id);
   }
   const signals = catalogue.signals.filter((signal) => allowed.has(signal.id));
   const streamIds = new Set([...signals.map((signal) => signal.streamId), ...selectedGroups]);

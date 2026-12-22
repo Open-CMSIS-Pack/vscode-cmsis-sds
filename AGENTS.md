@@ -81,10 +81,11 @@ at ../cmsis-timeline-ui.
 
 ## Development workflow
 
-For each development task:
+Follow these steps for every feature, enhancement and bug fix.
 
 1. Understand
-   - Read the relevant specifications and existing tests.
+   - Read the relevant specifications, implementation and tests.
+   - Identify missing functionality, ambiguities and conflicting requirements.
    - Identify affected components and dependencies.
 
 2. Specify
@@ -93,32 +94,57 @@ For each development task:
    - Resolve open product and architecture decisions before coding.
 
 3. Plan
-   - Divide larger changes into independently verifiable steps.
+   - Document the scope, dependencies, implementation steps, acceptance
+     criteria and verification methods.
+   - Divide larger changes into independently reviewable steps.
    - Identify affected files, interfaces and regression risks.
+   - Obtain user approval of the plan before starting implementation.
+     Reuse an approved plan when the requested scope is unchanged.
 
-4. Test
+4. Create or update a GitHub issue
+   - Record the approved plan in an existing issue or create one.
+   - Track implementation progress and defects in GitHub Issues.
+   - Update specifications only when agreed requirements change.
+
+5. Prepare the branch and tests
+   - Create a dedicated branch from the latest `main`.
    - Create or update automated tests based on the specification.
    - For bug fixes, reproduce the defect with a regression test
      where practical.
 
-5. Implement
+6. Implement
+   - Stay within the approved scope.
    - Implement the smallest complete change satisfying the requirements.
    - Preserve unrelated functionality.
    - Avoid unrelated refactoring.
 
-6. Verify
+7. Verify
    - Build the affected components.
    - Run relevant automated tests and static analysis.
    - Verify acceptance criteria against the specification.
    - Investigate failures and iterate until resolved.
 
-7. Review
+8. Review
    - Review the complete change against the specification.
    - Check for unintended behavior and unnecessary complexity.
    - Report verification results and remaining limitations.
 
-Proceed autonomously through these steps unless a product decision,
-architectural decision or unresolved ambiguity requires human input.
+9. Create a pull request
+   - Commit and push the changes. Open a pull request linked to the issue.
+   - Describe the changes, verification results and remaining limitations.
+   - Use `Closes #<issue>` when the PR fulfills all acceptance criteria.
+     Use `Part of #<issue>` for partial implementations.
+   - Never merge a pull request without explicit user approval.
+
+10. Update the GitHub issue after opening the pull request
+    - Link the PR and mark completed steps.
+    - Record remaining work, limitations and unresolved decisions.
+    - Keep the issue open until all acceptance criteria are met and the
+      corresponding changes are merged.
+
+After plan approval, proceed autonomously through the issue update.
+Pause if a new product or architecture decision, scope change or
+unresolved ambiguity requires user input.
 
 ## Testing
 
@@ -173,12 +199,15 @@ A task is complete when:
 - Required build and quality checks pass.
 - Documentation is consistent with the implemented behavior.
 - Remaining limitations and unverified requirements are disclosed.
+- For implementation tasks, a linked pull request has been opened and
+  the GitHub issue updated afterward.
 
 ## Completion report
 
 Provide a concise summary containing:
 
 - Changes implemented.
+- Links to the issue and pull request for implementation tasks.
 - Specifications affected.
 - Tests executed and results.
 - Known limitations or unresolved issues.

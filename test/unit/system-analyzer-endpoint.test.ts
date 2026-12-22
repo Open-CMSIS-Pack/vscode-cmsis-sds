@@ -23,13 +23,13 @@ describe('System Analyzer endpoint boundary', () => {
     it.each(['ws://localhost:1234/viewer', 'wss://remote.invalid/viewer', 'ws://127.0.0.1:1234/viewer?token=secret',
         'ws://user:secret@127.0.0.1:1234/viewer', 'ws://127.0.0.1:1234/other'])(
         'rejects noncanonical worker endpoints: %s', endpoint => {
-            expect(() => localViewerEndpoint(endpoint)).toThrow();
+            expect(() => localViewerEndpoint(endpoint)).toThrow('SDS Data View');
         },
     );
     it.each(['https://remote.invalid/viewer', 'ws://remote.invalid/viewer', 'wss://user:secret@remote.invalid/viewer',
         'wss://remote.invalid/viewer#secret', 'wss://remote.invalid/*', 'wss://remote.invalid/;evil'])(
         'rejects unsafe forwarded endpoints: %s', endpoint => {
-            expect(() => forwardedViewerEndpoint(endpoint)).toThrow();
+            expect(() => forwardedViewerEndpoint(endpoint)).toThrow('SDS Data View');
         },
     );
     it.each(['ws://localhost:54321/viewer', 'ws://[::1]:54321/viewer', 'wss://tunnel.invalid/prefix/viewer?access=secret'])(

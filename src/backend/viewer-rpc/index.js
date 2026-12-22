@@ -27,6 +27,9 @@ class BackendController extends EventEmitter {
     if (this.closed) return Promise.reject(new Error('The backend controller is closed.'));
     if (this.starting) return this.starting;
     const worker = new Worker(path.join(__dirname, 'worker.js'), {
+      // F5 starts the extension host with --inspect-brk. Inheriting it can pause this
+      // worker before it sends ready, even when child process debugging is disabled.
+      execArgv: [],
       workerData: { adapterPath: this.adapterPath, sourceOptions: this.sourceOptions },
     });
     this.worker = worker;
