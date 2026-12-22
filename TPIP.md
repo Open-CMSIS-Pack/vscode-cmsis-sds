@@ -29,4 +29,4 @@ Generated for release: 1.0.0
 | node-gyp-build | 4.8.4 | https://github.com/prebuild/node-gyp-build | [MIT](https://github.com/prebuild/node-gyp-build/blob/master/LICENSE) |
 | serialport | 13.0.0 | https://github.com/serialport/node-serialport | [MIT](https://github.com/serialport/node-serialport/blob/main/LICENSE) |
 | usb | 2.17.0 | https://github.com/node-usb/node-usb | [MIT](https://github.com/node-usb/node-usb/blob/main/LICENSE) |
-| yargs | 18.2.0 | https://github.com/yargs/yargs | [MIT](https://github.com/yargs/yargs/blob/main/LICENSE) |
+| yargs | 18.2.1 | https://github.com/yargs/yargs | [MIT](https://github.com/yargs/yargs/blob/main/LICENSE) |
