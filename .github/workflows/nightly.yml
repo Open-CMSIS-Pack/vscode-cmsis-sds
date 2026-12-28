@@ -102,13 +102,10 @@ jobs:
       - name: Clean npm cache
         run: npm cache clean --force
 
-      - name: Download pinned Timeline UI
-        run: node scripts/fetch-timeline-ui.mjs
-
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: npm ci
+        run: npm run setup
 
       - name: Lint
         if: runner.os == 'Linux'
@@ -247,14 +244,11 @@ jobs:
           name: dist
           path: .
 
-      - name: Download pinned Timeline UI
-        run: node scripts/fetch-timeline-ui.mjs
-
       - name: Download tools
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm ci
+          npm run setup
           npm run download-tools:nightly -- --target ${{ matrix.target }} --no-cache
 
       - name: Package VSIX
