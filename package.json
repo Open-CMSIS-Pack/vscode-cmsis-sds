@@ -467,7 +467,7 @@
         "tsx": "^4.23.15",
         "type-fest": "^5.10.0",
         "typescript": "^5.9.3",
-        "vitest": "^5.0.3"
+        "vitest": "^5.1.2"
     },
     "dependencies": {
         "cmsis-timeline-ui": "file:.work/dependencies/cmsis-timeline-ui-0.2.0.tgz",
